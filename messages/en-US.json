@@ -1025,5 +1025,11 @@
     "aboutLink": "About",
     "contactLink": "Contact",
     "clubName": "서울대학교 중앙컴퓨터연구회"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "description": "The address you requested may have changed or may no longer exist.",
+    "back": "Go back",
+    "home": "Go to home"
   }
 }
