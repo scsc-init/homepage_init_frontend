@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import EditIgButton from '@/app/(ig)/components/detail/EditIgButton';
@@ -10,10 +10,15 @@ import IgJoinLeaveButton from '@/app/(ig)/components/detail/IgJoinLeaveButton';
 import IgMembers from '@/app/(ig)/components/detail/IgMembers';
 import IgOwnerHandoverButton from '@/app/(ig)/components/detail/IgOwnerHandoverButton';
 import { sortSigPigTags } from '@/app/(ig)/utils/sortSigPigTags';
-import { is_sigpig_join_available, minExecutiveLevel } from '@/util/constants';
+import {
+  GROUP_RECRUITMENT_DEADLINE_KV_KEY,
+  is_sigpig_join_available,
+  minExecutiveLevel,
+} from '@/util/constants';
 import { getMemberIdentity } from '@/app/(ig)/utils/memberIdentity';
 import { useMe } from '@/util/hooks/useMe';
 import { getKvClient } from '@/util/fetch/client-util';
+import { formatIsoDateForLocale } from '@/util/date';
 import styles from './IgDetail.module.css';
 import type { IgDetail, IgKind, IgMember, IgWebsite } from './types';
 
@@ -41,18 +46,22 @@ export default function IgClient({
   itemId,
 }: IgClientProps) {
   const { me, isLoading } = useMe();
+  const locale = useLocale();
   const t = useTranslations('Ig');
   const [recruitmentDeadline, setRecruitmentDeadline] = useState('');
   const isJoinAvailable = JOIN_AVAILABILITY[kind];
+  const isCurrentlyRecruiting =
+    item.is_rolling_admission === 'during_recruiting' &&
+    is_sigpig_join_available(item.status, item.is_rolling_admission);
 
   useEffect(() => {
-    if (item.is_rolling_admission !== 'during_recruiting') {
+    if (!isCurrentlyRecruiting) {
       setRecruitmentDeadline('');
       return;
     }
 
     let isCurrent = true;
-    getKvClient('group-recruitment-deadline')
+    getKvClient(GROUP_RECRUITMENT_DEADLINE_KV_KEY)
       .then((value) => {
         if (isCurrent) setRecruitmentDeadline(value);
       })
@@ -63,7 +72,7 @@ export default function IgClient({
     return () => {
       isCurrent = false;
     };
-  }, [item.is_rolling_admission]);
+  }, [isCurrentlyRecruiting]);
 
   if (!isJoinAvailable) {
     console.error(`IgClient: unsupported kind ${kind}`);
@@ -81,6 +90,9 @@ export default function IgClient({
   const normalizedTagText = sortSigPigTags(item?.tags)
     .map((tag) => String(tag?.text ?? '').trim())
     .filter(Boolean);
+  const localizedRecruitmentDeadline = recruitmentDeadline
+    ? formatIsoDateForLocale(recruitmentDeadline, locale)
+    : '';
   const admissionAvailable = isJoinAvailable(item.status, item.is_rolling_admission);
   const admissionLabel =
     item.is_rolling_admission === 'never'
@@ -129,8 +141,8 @@ export default function IgClient({
           />
           <span>
             {admissionLabel}
-            {item.is_rolling_admission === 'during_recruiting' && recruitmentDeadline.trim()
-              ? ' · ' + t('recruitmentDeadline', { date: recruitmentDeadline })
+            {isCurrentlyRecruiting && localizedRecruitmentDeadline.trim()
+              ? ' · ' + t('recruitmentDeadline', { date: localizedRecruitmentDeadline })
               : ''}
           </span>
         </span>

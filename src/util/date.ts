@@ -8,3 +8,26 @@ export function parseUtcDate(value: string): Date {
 
   return new Date(hasTimezone ? normalizedValue : `${normalizedValue}Z`);
 }
+
+export function parseIsoDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const [, year, month, day] = match;
+  const date = new Date(0);
+  date.setFullYear(Number(year), Number(month) - 1, Number(day));
+  date.setHours(12, 0, 0, 0);
+  if (
+    date.getFullYear() !== Number(year) ||
+    date.getMonth() !== Number(month) - 1 ||
+    date.getDate() !== Number(day)
+  ) {
+    return null;
+  }
+  return date;
+}
+
+export function formatIsoDateForLocale(value: string, locale: string): string {
+  const date = parseIsoDate(value);
+  return date ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(date) : value;
+}
