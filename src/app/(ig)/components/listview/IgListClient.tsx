@@ -11,6 +11,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { LuCrown } from 'react-icons/lu';
 import { useMe } from '@/util/hooks/useMe';
+import { is_sigpig_join_available } from '@/util/constants';
 import styles from './IgList.module.css';
 
 export default function IgListClient({
@@ -131,6 +132,18 @@ export default function IgListClient({
           const itemKey = String(item.id);
           const isJoined = myJoinedIds.has(itemKey);
           const isMine = myOwnedIds.has(itemKey);
+          const admissionAvailable = is_sigpig_join_available(
+            item.status,
+            item.is_rolling_admission,
+          );
+          const admissionLabel =
+            item.is_rolling_admission === 'never'
+              ? t('joinNeverLabel')
+              : item.is_rolling_admission === 'always' && admissionAvailable
+                ? t('joinAlwaysLabel')
+                : item.is_rolling_admission === 'during_recruiting' && admissionAvailable
+                  ? t('joinRecruitingLabel')
+                  : t('joinUnavailableLabel');
           return (
             <Link
               key={item.id}
@@ -162,13 +175,20 @@ export default function IgListClient({
                   </span>
                 </div>
                 <div className={styles.description}>{item.description}</div>
-                <SigPigTagList
-                  tags={item?.tags}
-                  itemId={item.id}
-                  listClassName={styles.tagList}
-                  tagClassName={styles.tagText}
-                  majorClassName={styles.major}
-                />
+                <div className={styles.tagRow}>
+                  <SigPigTagList
+                    tags={item?.tags}
+                    itemId={item.id}
+                    listClassName={styles.tagList}
+                    tagClassName={styles.tagText}
+                    majorClassName={styles.major}
+                  />
+                  <AdmissionIndicator
+                    status={item.status}
+                    admission={item.is_rolling_admission}
+                    label={admissionLabel}
+                  />
+                </div>
               </div>
             </Link>
           );
@@ -222,7 +242,6 @@ function SigPigTagList({
   majorClassName?: string;
 }) {
   const sortedTags = sortSigPigTags(tags);
-  if (sortedTags.length === 0) return null;
 
   return (
     <div className={listClassName}>
@@ -235,6 +254,31 @@ function SigPigTagList({
         </span>
       ))}
     </div>
+  );
+}
+
+function AdmissionIndicator({
+  status,
+  admission,
+  label,
+}: {
+  status: string;
+  admission: string;
+  label: string;
+}) {
+  const isAvailable = is_sigpig_join_available(status, admission);
+  const className =
+    admission === 'always' && isAvailable
+      ? styles.admissionAlways
+      : admission === 'during_recruiting' && isAvailable
+        ? styles.admissionRecruiting
+        : styles.admissionClosed;
+
+  return (
+    <span className={styles.admissionInfo}>
+      <span>{label}</span>
+      <span className={cx(styles.admissionDot, className)} aria-hidden="true" />
+    </span>
   );
 }
 

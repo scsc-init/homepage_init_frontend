@@ -14,6 +14,7 @@
 export const minExecutiveLevel = 500;
 /** 졸업생 권한 레벨 값입니다. 내 정보 수정 페이지에서 사용됩니다. */
 export const oldboyLevel = 400;
+export const GROUP_RECRUITMENT_DEADLINE_KV_KEY = 'group-recruitment-deadline';
 
 export type RoleMap = Record<number, { english: string; korean: string }>;
 
@@ -280,6 +281,7 @@ export const HIDDEN_KV_KEYS: string[] = [
   'main-president',
   'vice-president',
   'enrollment_grant_until',
+  GROUP_RECRUITMENT_DEADLINE_KV_KEY,
 ];
 
 /**

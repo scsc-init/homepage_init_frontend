@@ -189,12 +189,55 @@
   margin-top: 0.1rem;
 }
 
+.tagRow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.1rem;
+}
+
+.tagRow .tagList {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+}
+
 .tagText {
   display: inline;
   font-size: 0.84rem;
   line-height: 1.35;
   color: var(--color-text-subtle);
   font-weight: 500;
+}
+
+.admissionDot {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: 0 0 0.55rem;
+  align-self: center;
+  border-radius: 50%;
+}
+
+.admissionInfo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-text-subtle);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.admissionAlways {
+  background-color: var(--color-admission-always);
+}
+
+.admissionRecruiting {
+  background-color: var(--color-admission-recruiting);
+}
+
+.admissionClosed {
+  background-color: var(--color-admission-closed);
 }
 
 @media (max-width: 640px) {

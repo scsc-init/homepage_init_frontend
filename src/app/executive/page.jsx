@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import ScscStatusPanel from './ScscStatusPanel';
 import DiscordBotPanel from './DiscordBotPanel';
 import EnrollmentPolicyPanel from './EnrollmentPolicyPanel';
+import RecruitmentDeadlinePanel from './RecruitmentDeadlinePanel';
 import { fetchGlobalStatus, fetchDiscordBotStatus } from '@/util/fetch/server-util';
 import * as AdminLayout from '@/app/executive/AdminLayout';
 
@@ -41,6 +42,9 @@ export default async function AdminPanel() {
           />
         </AdminLayout.AdminSection>
       </div>
+
+      <h2>{t('recruitmentDeadlineTitle')}</h2>
+      <RecruitmentDeadlinePanel />
 
       <h2>{t('discordBotManagement')}</h2>
       <AdminLayout.AdminSection>
