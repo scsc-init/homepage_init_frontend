@@ -5,6 +5,7 @@ import DropdownInput from '@/components/form-control/DropdownInput';
 import ToggleInput from '@/components/form-control/ToggleInput';
 import ButtonInput from '@/components/form-control/ButtonInput';
 import TextListInput from '@/components/form-control/TextListInput';
+import styles from './IgEditorPage.module.css';
 
 export default function IgForm({
   kind,
@@ -14,7 +15,9 @@ export default function IgForm({
   onSubmit,
   editorKey,
   isCreate,
+  errors,
   afterFields,
+  submitDisabled,
 }) {
   const t = useTranslations('Ig');
   const kindLabel = t(`kind.${kind}`);
@@ -22,6 +25,7 @@ export default function IgForm({
   return (
     <form
       className="space-y-4"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -33,12 +37,18 @@ export default function IgForm({
         placeholder={t(`titlePlaceholder.${kind}`)}
         register={register}
         name="title"
+        requiredIndicator
+        requiredMessage={t('requiredField')}
+        errorMessage={errors?.title?.message}
       />
       <TextInput
         label={t('description', { kind: kindLabel })}
         placeholder={t(`descriptionPlaceholder.${kind}`)}
         register={register}
         name="description"
+        requiredIndicator
+        requiredMessage={t('requiredField')}
+        errorMessage={errors?.description?.message}
       />
       <EditorInput
         label={t('introduction', { kind: kindLabel })}
@@ -52,6 +62,7 @@ export default function IgForm({
         register={register}
         control={control}
         inputKey="url"
+        alignItemsWithInput
       />
       <DropdownInput
         label={t('admission')}
@@ -66,9 +77,9 @@ export default function IgForm({
       {!isCreate ? (
         <ToggleInput label={t('extend')} name="should_extend" control={control} />
       ) : null}
-      {afterFields ? <div style={{ margin: '3rem 0' }}>{afterFields}</div> : null}
+      {afterFields ? <div className={styles.afterFields}>{afterFields}</div> : null}
 
-      <ButtonInput isSubmit={true}>
+      <ButtonInput isSubmit={true} disabled={submitDisabled}>
         {t(isCreate ? 'create' : 'editHeading', { kind: kindLabel })}
       </ButtonInput>
     </form>

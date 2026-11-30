@@ -2,9 +2,12 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import styles from './Not-found.module.css';
 
 export default function NotFound() {
+  const t = useTranslations('NotFound');
+
   useEffect(() => {
     const prevHtml = document.documentElement.style.overflowY;
     const prevBody = document.body.style.overflow;
@@ -32,15 +35,15 @@ export default function NotFound() {
           404
         </div>
         <h1 id="nf-title" className={styles.NF_Title}>
-          페이지를 찾을 수 없습니다
+          {t('title')}
         </h1>
-        <p className={styles.NF_Desc}>요청하신 주소가 변경되었거나 존재하지 않습니다.</p>
+        <p className={styles.NF_Desc}>{t('description')}</p>
         <div className={styles.NF_Actions}>
           <button className={`${styles.NF_Button} ${styles.NF_Secondary}`} onClick={goBack}>
-            ← 뒤로가기
+            ← {t('back')}
           </button>
           <Link className={styles.NF_Button} href="/" prefetch>
-            홈으로 이동
+            {t('home')}
           </Link>
         </div>
       </section>
