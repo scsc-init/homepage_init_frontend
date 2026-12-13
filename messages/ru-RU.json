@@ -368,6 +368,8 @@
     "enrollmentPolicy": "Правила приёма",
     "recruitmentDeadlineTitle": "Управление сроком набора",
     "recruitmentDeadlineDate": "Дата окончания набора",
+    "recruitmentDeadlineLoadError": "Не удалось загрузить дату окончания набора. Попробуйте ещё раз.",
+    "recruitmentDeadlineInvalidFormat": "Сохранённое значение не соответствует формату YYYY-MM-DD. Выберите новую дату или нажмите «Очистить».",
     "statusLoadFailed": "Не удалось загрузить статус.",
     "enrollmentPolicyLoading": "Загрузка правил приёма",
     "enrollmentStart": "При вступлении сейчас членство действует до",

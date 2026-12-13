@@ -368,6 +368,8 @@
     "enrollmentPolicy": "会員登録の方針",
     "recruitmentDeadlineTitle": "募集締切の管理",
     "recruitmentDeadlineDate": "募集締切日",
+    "recruitmentDeadlineLoadError": "募集締切日を読み込めませんでした。もう一度お試しください。",
+    "recruitmentDeadlineInvalidFormat": "保存された値がYYYY-MM-DD形式ではありません。新しい日付を選ぶか、「消去」を押して初期化してください。",
     "statusLoadFailed": "状態を読み込めませんでした。",
     "enrollmentPolicyLoading": "会員登録の方針を読み込み中",
     "enrollmentStart": "今登録した場合の会員資格の有効期限は",

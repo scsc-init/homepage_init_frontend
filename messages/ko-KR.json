@@ -368,6 +368,8 @@
     "enrollmentPolicy": "등록 정책 관리",
     "recruitmentDeadlineTitle": "모집 마감일 관리",
     "recruitmentDeadlineDate": "모집 마감일",
+    "recruitmentDeadlineLoadError": "모집 마감일을 불러오지 못했습니다. 다시 시도해주세요.",
+    "recruitmentDeadlineInvalidFormat": "저장된 값이 YYYY-MM-DD 형식이 아닙니다. 새 날짜를 선택하거나 비우기 버튼을 눌러 초기화할 수 있습니다.",
     "statusLoadFailed": "상태를 불러오지 못했습니다.",
     "enrollmentPolicyLoading": "등록 정책 로딩 중",
     "enrollmentStart": "지금 등록 시",

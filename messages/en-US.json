@@ -368,6 +368,8 @@
     "enrollmentPolicy": "Enrollment policy",
     "recruitmentDeadlineTitle": "Recruitment deadline",
     "recruitmentDeadlineDate": "Deadline",
+    "recruitmentDeadlineLoadError": "Could not load the recruitment deadline. Please try again.",
+    "recruitmentDeadlineInvalidFormat": "The saved value is not in YYYY-MM-DD format. Choose a new date or use Clear to reset it.",
     "statusLoadFailed": "Failed to load status.",
     "enrollmentPolicyLoading": "Loading enrollment policy",
     "enrollmentStart": "Enrolling now grants membership through",
