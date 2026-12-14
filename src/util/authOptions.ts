@@ -75,6 +75,7 @@ export const authOptions: NextAuthOptions = {
               'https://en.scsc.dev',
               'https://ru.scsc.dev',
               'https://ja.scsc.dev',
+              'https://de.scsc.dev',
               'https://zh.scsc.dev',
             ].includes(target.origin))
         ) {
