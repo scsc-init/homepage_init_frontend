@@ -1,6 +1,6 @@
 'use client';
 
-import type { IgTag, SigTagManagerHandle } from '@/app/(ig)/components/editor/types';
+import { useTranslations } from 'next-intl';
 import { fetchBackendClient } from '@/util/fetch/client';
 import {
   forwardRef,
@@ -12,77 +12,82 @@ import {
 } from 'react';
 import styles from './SigTagManager.module.css';
 import Button from '@/components/common/Button';
+import Checkbox from '@/components/form-control/Checkbox';
+import type {
+  IgTag,
+  PendingTag,
+  SigTagManagerHandle,
+} from '@/app/(ig)/components/editor/types';
+import { readErrorDetail } from '@/app/(ig)/utils/readError';
+import { sortSigPigTags as sortTags } from '@/app/(ig)/utils/sortSigPigTags';
+
+type TagTranslate = (key: string, values?: Record<string, string>) => string;
 
 type SigTagManagerProps = {
-  sigId?: string | number | null;
-  initialTags?: IgTag[] | null;
-  initialTagIds?: Array<string | number> | null;
+  sigId?: string | number;
+  initialTags?: IgTag[];
+  initialTagIds?: (string | number)[];
+  /** 개설 모드: 지정하면 서버 대신 폼 상태(태그 이름 목록)를 직접 수정합니다. */
+  selectedTagTexts?: string[];
+  onSelectedTagTextsChange?: (texts: string[]) => void;
+  pendingTags?: PendingTag[];
+  onPendingTagsChange?: (tags: PendingTag[]) => void;
+  lockedTagTexts?: string[];
   isExecutive?: boolean;
   onChange?: (tagIds: number[]) => void;
   disabled?: boolean;
   targetLabel?: string;
+  /** 관리자 페이지처럼 다른 번역 네임스페이스를 쓰는 곳에서 넘깁니다. */
+  translate?: TagTranslate;
 };
 
-type CatalogTag = {
-  id: string | number;
+/** 목록에 표시되는 태그. 개설 모드에서는 아직 id가 없는 태그도 섞여 있습니다. */
+type DisplayTag = {
+  id: number | string;
   text: string;
   is_major: boolean;
+  pending?: boolean;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
+const NO_TAG_TEXTS: string[] = [];
+const NO_PENDING_TAGS: PendingTag[] = [];
 
-function normalizeTag(value: unknown): CatalogTag | null {
-  if (!isRecord(value)) return null;
+const normalizeTagText = (text: string | null | undefined) =>
+  String(text ?? '')
+    .trim()
+    .toLowerCase();
 
-  const id = value.id;
-  if (typeof id !== 'string' && typeof id !== 'number') return null;
-
-  return {
-    id,
-    text: typeof value.text === 'string' ? value.text : '',
-    is_major: value.is_major === true,
-  };
-}
-
-function normalizeTagList(value: unknown): CatalogTag[] {
-  if (!Array.isArray(value)) return [];
-
-  return value.map(normalizeTag).filter((tag): tag is CatalogTag => tag !== null);
-}
-
-function sortTags(tagList: CatalogTag[]): CatalogTag[] {
-  return [...tagList].sort((first, second) => {
-    if (first.is_major !== second.is_major) return first.is_major ? -1 : 1;
-    return first.text.localeCompare(second.text, 'ko');
+export function createIgTag({ text, is_major }: PendingTag, isExecutive: boolean) {
+  return fetchBackendClient(isExecutive ? '/api/executive/tag' : '/api/tag', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(isExecutive ? { text, is_major } : { text }),
   });
 }
 
-async function readErrorDetail(response: Response, fallback: string): Promise<string> {
-  const data: unknown = await response.json().catch(() => null);
-  if (isRecord(data) && typeof data.detail === 'string') return data.detail;
-  return fallback;
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
-}
-
 const SigTagManager = forwardRef<SigTagManagerHandle, SigTagManagerProps>(
-  function SigTagManager(
-    {
+  function SigTagManager(props, ref) {
+    const t = useTranslations('Ig');
+    const {
       sigId,
       initialTags,
       initialTagIds,
+      selectedTagTexts,
+      onSelectedTagTextsChange,
+      pendingTags,
+      onPendingTagsChange,
+      lockedTagTexts,
       isExecutive = false,
       onChange,
       disabled = false,
       targetLabel = 'SIG',
-    },
-    ref,
-  ) {
-    const resolvedInitialIds = useMemo<string[]>(() => {
+      translate,
+    } = props;
+    const isCreate = Array.isArray(selectedTagTexts);
+    const createTagTexts = selectedTagTexts ?? NO_TAG_TEXTS;
+    const createPendingTags = pendingTags ?? NO_PENDING_TAGS;
+
+    const resolvedInitialIds = useMemo(() => {
       if (Array.isArray(initialTagIds)) {
         return initialTagIds.map((id) => String(id));
       }
@@ -97,132 +102,197 @@ const SigTagManager = forwardRef<SigTagManagerHandle, SigTagManagerProps>(
       [resolvedInitialIds],
     );
 
-    const [allTags, setAllTags] = useState<CatalogTag[]>([]);
-    const [attachedTagIds, setAttachedTagIds] = useState<string[]>(resolvedInitialIds);
-    const [originalAttachedTagIds, setOriginalAttachedTagIds] =
-      useState<string[]>(resolvedInitialIds);
-    const [selectedTagId, setSelectedTagId] = useState<string>('');
-    const [newTagText, setNewTagText] = useState<string>('');
-    const [newTagIsMajor, setNewTagIsMajor] = useState<boolean>(false);
-    const [loading, setLoading] = useState<boolean>(false);
-    const [catalogError, setCatalogError] = useState<string>('');
+    const [allTags, setAllTags] = useState<IgTag[]>([]);
+    const [attachedTagIds, setAttachedTagIds] = useState(resolvedInitialIds);
+    const [originalAttachedTagIds, setOriginalAttachedTagIds] = useState(resolvedInitialIds);
+    const [selectedTagId, setSelectedTagId] = useState('');
+    const [newTagText, setNewTagText] = useState('');
+    const [newTagIsMajor, setNewTagIsMajor] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [catalogLoaded, setCatalogLoaded] = useState(false);
+    const [catalogError, setCatalogError] = useState('');
+    const controlsDisabled = loading || disabled || (isCreate && !catalogLoaded);
 
-    const refreshAllTags = useCallback(async (): Promise<void> => {
-      const response = await fetchBackendClient('/api/tags', { cache: 'no-store' });
-      if (!response.ok) throw new Error('태그 목록을 불러오지 못했습니다.');
+    const refreshAllTags = useCallback(async () => {
+      const res = await fetchBackendClient('/api/tags', { cache: 'no-store' });
+      if (!res.ok)
+        throw new Error(translate ? translate('tagsLoadFailed') : t('tags.loadError'));
 
-      const data: unknown = await response.json();
-      setAllTags(sortTags(normalizeTagList(data)));
+      const data = (await res.json()) as unknown;
+      setAllTags(sortTags(Array.isArray(data) ? (data as IgTag[]) : []));
+      setCatalogLoaded(true);
       setCatalogError('');
-    }, []);
+    }, [translate, t]);
 
     useEffect(() => {
-      void refreshAllTags().catch(() => {
-        setCatalogError('태그 목록을 새로 불러오지 못했습니다.');
+      refreshAllTags().catch(() => {
+        setCatalogError(translate ? translate('tagsRefreshFailed') : t('tags.refreshError'));
       });
-    }, [refreshAllTags]);
+    }, [refreshAllTags, translate, t]);
 
     useEffect(() => {
-      setAttachedTagIds((previous) =>
-        previous.join(',') === resolvedInitialIdsKey ? previous : resolvedInitialIds,
-      );
-      setOriginalAttachedTagIds((previous) =>
-        previous.join(',') === resolvedInitialIdsKey ? previous : resolvedInitialIds,
-      );
+      setAttachedTagIds((prev) => {
+        const prevKey = prev.join(',');
+        if (prevKey === resolvedInitialIdsKey) return prev;
+        return resolvedInitialIds;
+      });
+      setOriginalAttachedTagIds((prev) => {
+        const prevKey = prev.join(',');
+        if (prevKey === resolvedInitialIdsKey) return prev;
+        return resolvedInitialIds;
+      });
     }, [resolvedInitialIds, resolvedInitialIdsKey]);
 
     useEffect(() => {
       onChange?.(attachedTagIds.map((id) => Number(id)));
     }, [attachedTagIds, onChange]);
 
-    const attachedTagIdSet = useMemo(() => new Set<string>(attachedTagIds), [attachedTagIds]);
-
-    const attachedTags = useMemo(
-      () => sortTags(allTags.filter((tag) => attachedTagIdSet.has(String(tag.id)))),
-      [allTags, attachedTagIdSet],
+    const attachedTagIdSet = useMemo(() => new Set(attachedTagIds), [attachedTagIds]);
+    const pendingTagKeys = useMemo(
+      () => new Set(pendingTags?.map((tag) => normalizeTagText(tag.text))),
+      [pendingTags],
     );
 
-    const selectableTags = useMemo(
-      () =>
-        sortTags(
-          allTags.filter((tag) => {
-            if (attachedTagIdSet.has(String(tag.id))) return false;
-            if (!isExecutive && tag.is_major) return false;
-            return true;
-          }),
-        ),
-      [allTags, attachedTagIdSet, isExecutive],
-    );
+    const attachedTags = useMemo<DisplayTag[]>(() => {
+      if (isCreate) {
+        return sortTags<DisplayTag>([
+          ...createTagTexts.map(
+            (text) =>
+              allTags.find((tag) => tag.text === text) ?? { id: text, text, is_major: false },
+          ),
+          ...createPendingTags.map((tag) => ({
+            ...tag,
+            id: `pending:${tag.text}`,
+            pending: true,
+          })),
+        ]);
+      }
+      return sortTags(allTags.filter((tag) => attachedTagIdSet.has(String(tag.id))));
+    }, [allTags, attachedTagIdSet, isCreate, createPendingTags, createTagTexts]);
 
-    const addExistingTag = (): void => {
-      if (!selectedTagId || loading || disabled) return;
-
-      setAttachedTagIds((previous) => {
-        const nextId = String(selectedTagId);
-        return previous.includes(nextId) ? previous : [...previous, nextId];
-      });
-      setSelectedTagId('');
-    };
-
-    const createAndAddTag = async (): Promise<void> => {
-      const text = newTagText.trim();
-      if (!text || loading || disabled) return;
-
-      const normalizedText = text.toLowerCase();
-      const existsInCatalog = allTags.some(
-        (tag) => tag.text.trim().toLowerCase() === normalizedText,
+    const selectableTags = useMemo(() => {
+      return sortTags(
+        allTags.filter((tag) => {
+          if (
+            isCreate
+              ? createTagTexts.includes(tag.text) ||
+                pendingTagKeys.has(normalizeTagText(tag.text))
+              : attachedTagIdSet.has(String(tag.id))
+          ) {
+            return false;
+          }
+          if (!isExecutive && tag.is_major) return false;
+          return true;
+        }),
       );
+    }, [allTags, attachedTagIdSet, isCreate, isExecutive, pendingTagKeys, createTagTexts]);
 
-      if (existsInCatalog) {
-        window.alert('이미 존재하는 태그입니다. 기존 태그 선택에서 추가해주세요.');
+    const addTag = (tag: IgTag) => {
+      if (isCreate) {
+        if (!createTagTexts.includes(tag.text)) {
+          onSelectedTagTextsChange?.([...createTagTexts, tag.text]);
+        }
         return;
       }
 
+      setAttachedTagIds((prev) => {
+        const nextId = String(tag.id);
+        if (prev.includes(nextId)) return prev;
+        return [...prev, nextId];
+      });
+    };
+
+    const addExistingTag = () => {
+      if (controlsDisabled) return;
+
+      const tag = selectableTags.find((tag) => String(tag.id) === selectedTagId);
+      if (!tag) return;
+
+      addTag(tag);
+      setSelectedTagId('');
+    };
+
+    const createAndAddTag = async () => {
+      const text = newTagText.trim();
+      if (!text || controlsDisabled) return;
+
+      const normalizedText = normalizeTagText(text);
+      const existsInCatalog = allTags.some(
+        (tag) => normalizeTagText(tag.text) === normalizedText,
+      );
+      if (existsInCatalog) {
+        alert(translate ? translate('tagExists') : t('tags.duplicate'));
+        return;
+      }
+
+      if (isCreate) {
+        if (!pendingTagKeys.has(normalizedText)) {
+          onPendingTagsChange?.([
+            ...createPendingTags,
+            { text, is_major: isExecutive && newTagIsMajor },
+          ]);
+        }
+        setNewTagText('');
+        setNewTagIsMajor(false);
+        return;
+      }
+
+      const createErrorMessage = translate
+        ? translate('tagCreateFailed')
+        : t('tags.createError');
       setLoading(true);
 
       try {
-        const response = await fetchBackendClient(
-          isExecutive ? '/api/executive/tag' : '/api/tag',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(isExecutive ? { text, is_major: newTagIsMajor } : { text }),
-          },
-        );
+        const res = await createIgTag({ text, is_major: newTagIsMajor }, isExecutive);
 
-        if (!response.ok) {
-          throw new Error(await readErrorDetail(response, '새 태그 생성 실패'));
+        if (!res.ok) {
+          const detail = await readErrorDetail(res);
+          let message = detail ?? createErrorMessage;
+          if (detail === '이미 존재하는 태그입니다') {
+            message = translate ? translate('tagExists') : t('tags.duplicate');
+          } else if (detail === '태그명은 비어 있을 수 없습니다') {
+            message = t('tags.nameRequired');
+          }
+          alert(message);
+          return;
         }
 
-        const createdTag = normalizeTag((await response.json()) as unknown);
-        if (!createdTag) throw new Error('새 태그 응답 형식이 올바르지 않습니다.');
+        const createdTag = (await res.json()) as IgTag;
 
-        setAllTags((previous) => sortTags([...previous, createdTag]));
-        setAttachedTagIds((previous) => {
-          const nextId = String(createdTag.id);
-          return previous.includes(nextId) ? previous : [...previous, nextId];
-        });
+        setAllTags((prev) => sortTags([...prev, createdTag]));
+        addTag(createdTag);
         setNewTagText('');
         setNewTagIsMajor(false);
-      } catch (error) {
-        window.alert(getErrorMessage(error, '새 태그 생성 실패'));
+      } catch {
+        alert(createErrorMessage);
       } finally {
         setLoading(false);
       }
     };
 
-    const removeTag = (tag: CatalogTag): void => {
-      if (loading || disabled) return;
-      if (tag.is_major && !isExecutive) return;
+    const isTagLocked = (tag: DisplayTag) =>
+      lockedTagTexts?.includes(tag.text) || (tag.is_major && !isExecutive);
 
-      setAttachedTagIds((previous) => previous.filter((id) => id !== String(tag.id)));
+    const removeTag = (tag: DisplayTag) => {
+      if (controlsDisabled || isTagLocked(tag)) return;
+
+      if (isCreate) {
+        if (tag.pending) {
+          onPendingTagsChange?.(createPendingTags.filter((entry) => entry.text !== tag.text));
+        } else {
+          onSelectedTagTextsChange?.(createTagTexts.filter((text) => text !== tag.text));
+        }
+        return;
+      }
+
+      setAttachedTagIds((prev) => prev.filter((id) => id !== String(tag.id)));
     };
 
-    const syncTags = useCallback(async (): Promise<void> => {
+    const syncTags = useCallback(async () => {
       if (!sigId) return;
 
-      const originalIdSet = new Set<string>(originalAttachedTagIds);
-      const currentIdSet = new Set<string>(attachedTagIds);
+      const originalIdSet = new Set(originalAttachedTagIds);
+      const currentIdSet = new Set(attachedTagIds);
 
       const removedTagIds = originalAttachedTagIds.filter((id) => !currentIdSet.has(id));
       const addedTagIds = attachedTagIds.filter((id) => !originalIdSet.has(id));
@@ -232,55 +302,72 @@ const SigTagManager = forwardRef<SigTagManagerHandle, SigTagManagerProps>(
       setLoading(true);
 
       try {
-        const deleteRequests = removedTagIds.map(async (tagId): Promise<void> => {
-          const response = await fetchBackendClient(`/api/sig/${sigId}/tag/${tagId}`, {
+        const deleteRequests = removedTagIds.map(async (tagId) => {
+          const res = await fetchBackendClient(`/api/sig/${sigId}/tag/${tagId}`, {
             method: 'DELETE',
           });
 
-          if (!response.ok && response.status !== 204) {
-            throw new Error(await readErrorDetail(response, '태그 삭제 실패'));
+          if (!res.ok && res.status !== 204) {
+            throw new Error(
+              (await readErrorDetail(res)) ??
+                (translate ? translate('tagDeleteFailed') : t('tags.deleteError')),
+            );
           }
         });
 
-        const addRequests = addedTagIds.map(async (tagId): Promise<void> => {
-          const response = await fetchBackendClient(`/api/sig/${sigId}/tag`, {
+        const addRequests = addedTagIds.map(async (tagId) => {
+          const res = await fetchBackendClient(`/api/sig/${sigId}/tag`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tag_id: Number(tagId) }),
           });
 
-          if (!response.ok) {
-            throw new Error(await readErrorDetail(response, '태그 추가 실패'));
+          if (!res.ok) {
+            throw new Error(
+              (await readErrorDetail(res)) ??
+                (translate ? translate('tagAddFailed') : t('tags.addError')),
+            );
           }
         });
 
         await Promise.all([...deleteRequests, ...addRequests]);
-        setOriginalAttachedTagIds([...attachedTagIds]);
+        setOriginalAttachedTagIds(attachedTagIds);
       } finally {
         setLoading(false);
       }
-    }, [attachedTagIds, originalAttachedTagIds, sigId]);
+    }, [sigId, originalAttachedTagIds, attachedTagIds, translate, t]);
 
-    useImperativeHandle(ref, () => ({ syncTags }), [syncTags]);
+    useImperativeHandle(
+      ref,
+      () => ({
+        syncTags,
+      }),
+      [syncTags],
+    );
 
     return (
       <div className={styles.SigTagManager}>
         <div className={styles.SigTagManagerHeader}>
-          <h3 className={styles.SigTagManagerTitle}>태그</h3>
+          <h3 className={styles.SigTagManagerTitle}>
+            {translate ? translate('tags') : t('tags.heading')}
+          </h3>
           <p className={styles.SigTagManagerDescription}>
-            수정 후 반드시 {targetLabel} 수정 버튼을 눌러주세요.
+            {translate
+              ? translate('tagsSaveHelp', { value0: targetLabel ?? '' })
+              : t(isCreate ? 'tags.createSaveHint' : 'tags.saveHint', { kind: targetLabel })}
           </p>
           {catalogError ? <p className={styles.SigTagErrorText}>{catalogError}</p> : null}
         </div>
 
         <div className={styles.SigAttachedTagSection}>
           {attachedTags.length === 0 ? (
-            <span className={styles.SigEmptyTagText}>등록된 태그 없음</span>
+            <span className={styles.SigEmptyTagText}>
+              {translate ? translate('noTags') : t('tags.empty')}
+            </span>
           ) : (
             <div className={styles.SigAttachedTagList}>
               {attachedTags.map((tag) => {
-                const locked = tag.is_major && !isExecutive;
-
+                const locked = isTagLocked(tag);
                 return (
                   <div
                     key={tag.id}
@@ -292,10 +379,14 @@ const SigTagManager = forwardRef<SigTagManagerHandle, SigTagManagerProps>(
                         type="button"
                         className={styles.SigAttachedTagRemove}
                         onClick={() => removeTag(tag)}
-                        disabled={loading || disabled}
-                        aria-label={`${tag.text} 태그 삭제`}
+                        disabled={controlsDisabled}
+                        aria-label={
+                          translate
+                            ? translate('removeTagLabel', { value0: String(tag.text) })
+                            : t('tags.removeLabel', { tag: tag.text })
+                        }
                       >
-                        삭제
+                        {translate ? translate('delete') : t('tags.remove')}
                       </button>
                     ) : null}
                   </div>
@@ -307,67 +398,74 @@ const SigTagManager = forwardRef<SigTagManagerHandle, SigTagManagerProps>(
 
         <div className={styles.SigTagControlGroup}>
           <label htmlFor="sig-tag-select" className={styles.SigTagFieldLabel}>
-            기존 태그 선택
+            {translate ? translate('selectTag') : t('tags.select')}
           </label>
           <select
             id="sig-tag-select"
             className={styles.SigTagSelect}
             value={selectedTagId}
-            onChange={(event) => setSelectedTagId(event.target.value)}
-            disabled={loading || disabled}
+            onChange={(e) => setSelectedTagId(e.target.value)}
+            disabled={controlsDisabled}
           >
-            <option value="">기존 태그 선택</option>
+            <option value="">{translate ? translate('selectTag') : t('tags.select')}</option>
             {selectableTags.map((tag) => (
               <option key={tag.id} value={tag.id}>
                 {tag.text}
-                {tag.is_major ? ' (major)' : ''}
+                {tag.is_major ? t('tags.majorSuffix') : ''}
               </option>
             ))}
           </select>
           <Button
             variant="secondary"
-            type="button"
             className={styles.SigTagActionButton}
             onClick={addExistingTag}
-            disabled={loading || disabled || !selectedTagId}
+            disabled={controlsDisabled || !selectedTagId}
           >
-            기존 태그 추가
+            {translate ? translate('addExistingTag') : t('tags.add')}
           </Button>
         </div>
 
         <div className={styles.SigTagControlGroup}>
           <label htmlFor="sig-tag-new-input" className={styles.SigTagFieldLabel}>
-            새 태그명
+            {translate ? translate('newTagName') : t('tags.newName')}
           </label>
           <input
             id="sig-tag-new-input"
             className={styles.SigTagInput}
             value={newTagText}
-            onChange={(event) => setNewTagText(event.target.value)}
-            placeholder="새 태그명"
-            disabled={loading || disabled}
+            onChange={(e) => setNewTagText(e.target.value)}
+            onKeyDown={
+              isCreate
+                ? (event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      createAndAddTag();
+                    }
+                  }
+                : undefined
+            }
+            placeholder={translate ? translate('newTagName') : t('tags.newName')}
+            disabled={controlsDisabled}
           />
           {isExecutive ? (
-            <label className={styles.SigTagCheckboxLabel}>
-              <input
-                type="checkbox"
-                checked={newTagIsMajor}
-                onChange={(event) => setNewTagIsMajor(event.target.checked)}
-                disabled={loading || disabled}
-              />
-              <span>major</span>
-            </label>
+            <Checkbox
+              className={styles.SigTagCheckboxLabel}
+              checked={newTagIsMajor}
+              onChange={(e) => setNewTagIsMajor(e.target.checked)}
+              disabled={controlsDisabled}
+            >
+              {t('tags.major')}
+            </Checkbox>
           ) : null}
           <Button
             variant="secondary"
-            type="button"
             className={styles.SigTagActionButton}
-            onClick={() => {
-              void createAndAddTag();
-            }}
-            disabled={loading || disabled || !newTagText.trim()}
+            onClick={createAndAddTag}
+            disabled={controlsDisabled || !newTagText.trim()}
           >
-            새 태그 생성 후 추가
+            {translate
+              ? translate('createAndAddTag')
+              : t(isCreate ? 'tags.addNew' : 'tags.create')}
           </Button>
         </div>
       </div>

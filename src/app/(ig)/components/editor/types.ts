@@ -1,41 +1,24 @@
-export type IgKind = 'sig' | 'small-group' | 'pig';
+import type { IgDetail } from '@/app/(ig)/components/detail/types';
 
 export type AdmissionMode = 'always' | 'during_recruiting' | 'never';
 
-export type WebsiteFormValue = {
-  url: string;
+export type IgTag = NonNullable<IgDetail['tags']>[number];
+
+/** 개설 폼에서 아직 서버에 생성되지 않은 새 태그 */
+export type PendingTag = {
+  text: string;
+  is_major: boolean;
 };
 
 export type IgFormValues = {
   title: string;
   description: string;
   editor: string;
-  should_extend: boolean;
   is_rolling_admission: AdmissionMode;
-  websites: WebsiteFormValue[];
-};
-
-export type IgTag = {
-  id: string | number;
-  text?: string | null;
-  is_major?: boolean | null;
-};
-
-export type IgArticle = {
-  content?: string | null;
-  [key: string]: unknown;
-};
-
-export type IgItem = {
-  id?: string | number;
-  title?: string | null;
-  description?: string | null;
-  should_extend?: boolean | null;
-  is_rolling_admission?: string | null;
-  websites?: unknown[];
-  tags?: IgTag[];
-  content?: IgArticle | string | null;
-  [key: string]: unknown;
+  websites: { url: string }[];
+  should_extend: boolean;
+  tagTexts: string[];
+  pendingTags: PendingTag[];
 };
 
 export type SigTagManagerHandle = {
