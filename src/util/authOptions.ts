@@ -71,9 +71,12 @@ export const authOptions: NextAuthOptions = {
         if (
           target.origin === baseUrl ||
           (shareAuthCookies &&
-            ['https://en.scsc.dev', 'https://ru.scsc.dev', 'https://ja.scsc.dev'].includes(
-              target.origin,
-            ))
+            [
+              'https://en.scsc.dev',
+              'https://ru.scsc.dev',
+              'https://ja.scsc.dev',
+              'https://de.scsc.dev',
+            ].includes(target.origin))
         ) {
           return target.href;
         }

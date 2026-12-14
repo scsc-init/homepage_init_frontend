@@ -51,6 +51,7 @@ async function notFoundPage(request: Request) {
       'en-US': 'Page not found',
       'ru-RU': 'Страница не найдена',
       'ja-JP': 'ページが見つかりません',
+      'de-DE': 'Seite nicht gefunden',
     };
     html = `<!doctype html><html lang="${locale}"><meta charset="utf-8"><title>404</title><h1>${titles[locale]}</h1>`;
   }
