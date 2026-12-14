@@ -1014,7 +1014,7 @@
     "members": "<b>200여 명</b>의 다양한 전공을 가진 동아리원이 활동하고 있으며,<br></br>그런 만큼 SCSC는 <b>앱•웹•인공지능•알고리즘</b> 등 여러 분야에 걸쳐<br></br>자신만의 전문성을 가질 수 있도록 돕는 것을 주된 목표로 삼고 있습니다.",
     "onward": "<b>SCSC는 계속해서 나아갑니다!</b>",
     "activityNote": "이 밖에도 친목 모임을 비롯한 세미나와 외부 강연 및 행사,<br></br>그리고 다양한 분야의 SIG와 PIG, 크고 작은 소모임이 일 년 내내 이어집니다.",
-    "joinKicker": "SCSC와 함께 하시겠어요?",
+    "joinKicker": "SCSC와 함께하시겠어요?",
     "joinHeadline": "개발자로 가는 가장 빠른 첫 걸음,<br></br>SCSC는 여러분을 기다리고 있습니다.",
     "scpc": "여러 기업들로부터 후원받는 PS대회 SCPC를 직접 개최합니다",
     "init": "SCSC의 동아리 사이트를 개발하는 프로젝트 팀 활동입니다",
@@ -1025,6 +1025,7 @@
     "more": "더 알아보기",
     "aboutLink": "About",
     "contactLink": "Contact",
+    "smallGroupLink": "소모임",
     "clubName": "서울대학교 중앙컴퓨터연구회"
   },
   "NotFound": {
