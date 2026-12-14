@@ -16,6 +16,7 @@ import type {
 } from 'react-hook-form';
 import { FaRegTrashAlt } from 'react-icons/fa';
 import { IoIosLink } from 'react-icons/io';
+import { useTranslations } from 'next-intl';
 
 type TextListInputProps<
   TFieldValues extends FieldValues,
@@ -26,14 +27,23 @@ type TextListInputProps<
   register: UseFormRegister<TFieldValues>;
   control: Control<TFieldValues>;
   inputKey: keyof FieldArray<TFieldValues, TName> & string;
+  alignItemsWithInput?: boolean;
 };
 
 export default function TextListInput<
   TFieldValues extends FieldValues,
   TName extends ArrayPath<TFieldValues> = ArrayPath<TFieldValues>,
->({ label, name, register, control, inputKey }: TextListInputProps<TFieldValues, TName>) {
+>({
+  label,
+  name,
+  register,
+  control,
+  inputKey,
+  alignItemsWithInput = false,
+}: TextListInputProps<TFieldValues, TName>) {
   const { fields, append, remove } = useFieldArray<TFieldValues, TName>({ control, name });
   const ref = useRef<HTMLInputElement>(null);
+  const t = useTranslations('TextListInput');
 
   const handleAdd = useCallback(() => {
     if (!ref.current) return;
@@ -54,11 +64,18 @@ export default function TextListInput<
       <TextInput<TFieldValues>
         label={label}
         name={`fakeinput-${name}` as FieldPathByValue<TFieldValues, string>}
-        placeholder="엔터를 눌러 추가하세요"
+        placeholder={t('placeholder')}
         register={(() => ({ ref })) as unknown as UseFormRegister<TFieldValues>}
         onEnter={handleAdd}
+        required={false}
       />
-      <div className={styles.currentTextList}>
+      <div
+        className={
+          alignItemsWithInput
+            ? `${styles.currentTextList} ${styles.alignedTextList}`
+            : styles.currentTextList
+        }
+      >
         {fields.map((field, index) => {
           const fieldValue = field[inputKey];
           if (fieldValue === '') return null;
