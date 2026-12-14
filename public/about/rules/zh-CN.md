@@ -1,4 +1,4 @@
-<!-- SCSC 회칙 -->
+<!-- https://raw.githubusercontent.com/scsc-init/homepage_init/master/회칙.md 的简体中文参考译文，修订于 2026年 3月 25日。更新时，请保留原文中的条目编号和交叉引用。 -->
 
 # SCSC 会则
 
