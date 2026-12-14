@@ -33,6 +33,7 @@ const STUB = 26;
 
 const TRUNK_X = TWIG_END - BRANCH_SPAN * 0.7;
 const TRUNK_MIN_INSET = 24;
+const WORD_LEFT_MIN = 12;
 const LABEL_GAP = 14;
 const MIN_STUB = 18;
 
@@ -41,7 +42,7 @@ const ROW_GAP = 96;
 const NOMINAL_ANCHOR_Y = 106;
 const TREE_TAIL = 52;
 
-type Anchor = { x: number; y: number };
+type Anchor = { left: number; x: number; y: number };
 const rowY = (anchorY: number, index: number) => anchorY + FIRST_GAP + index * ROW_GAP;
 const subKey = (menuLabel: string, href: string) => `${menuLabel}:${href}`;
 
@@ -67,6 +68,7 @@ export default function JoinMenu() {
       try {
         const box = node.getBBox();
         next[label] = {
+          left: box.x,
           x: box.x + box.width,
           y: box.y + box.height * 0.52,
         };
@@ -159,16 +161,24 @@ export default function JoinMenu() {
             const width = subWidths[subKey(menu.label, href)];
             return width === undefined ? undefined : WORD_RIGHT - width - LABEL_GAP;
           };
-          const trunkX =
-            children && anchor
-              ? Math.max(
-                  anchor.x - BRANCH_SPAN + TRUNK_MIN_INSET,
-                  Math.min(
-                    TRUNK_X,
-                    ...children.map((child) => (labelLeft(child.href) ?? Infinity) - MIN_STUB),
-                  ),
-                )
-              : TRUNK_X;
+          const desiredTrunkX = children
+            ? Math.min(
+                TRUNK_X,
+                ...children.map((child) => (labelLeft(child.href) ?? Infinity) - MIN_STUB),
+              )
+            : TRUNK_X;
+          const shift = anchor
+            ? Math.max(
+                BRANCH_SPAN,
+                Math.min(
+                  anchor.x + TRUNK_MIN_INSET - desiredTrunkX,
+                  anchor.left - WORD_LEFT_MIN,
+                ),
+              )
+            : BRANCH_SPAN;
+          const trunkX = anchor
+            ? Math.max(anchor.x - shift + TRUNK_MIN_INSET, desiredTrunkX)
+            : TRUNK_X;
 
           return (
             <li
@@ -181,6 +191,7 @@ export default function JoinMenu() {
                   '--collapsed': `${(WORD_H / VB_W) * 100}%`,
                   '--expanded': `${(height / VB_W) * 100}%`,
                   '--order': index,
+                  '--shift': String(shift),
                 } as CSSProperties
               }
               onMouseEnter={hasChildren ? () => setOpenLabel(menu.label) : undefined}
@@ -224,7 +235,7 @@ export default function JoinMenu() {
                   <g className={styles.joinBranch}>
                     <path
                       className={styles.joinBranchLine}
-                      d={`M ${anchor.x - BRANCH_SPAN} ${anchor.y} H ${TWIG_END}`}
+                      d={`M ${anchor.x - shift} ${anchor.y} H ${TWIG_END}`}
                       pathLength="1"
                       style={{ '--seq': 0 } as CSSProperties}
                     />

@@ -508,7 +508,7 @@
 .joinMenuItem[data-branch]:focus-within .joinWordDraw,
 .joinMenuItem[data-branch][data-open] .joinWordSolid,
 .joinMenuItem[data-branch][data-open] .joinWordDraw {
-  transform: translateX(-260px);
+  transform: translateX(calc(var(--shift, 260) * -1px));
 }
 
 .joinWordSolid {
