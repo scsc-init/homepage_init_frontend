@@ -7,12 +7,13 @@ const defaultLocale =
   devLocale === 'en-US' ||
   devLocale === 'ru-RU' ||
   devLocale === 'ja-JP' ||
-  devLocale === 'de-DE'
+  devLocale === 'de-DE' ||
+  devLocale === 'zh-CN'
     ? devLocale
     : 'ko-KR';
 
 export const routing = defineRouting({
-  locales: ['ko-KR', 'en-US', 'ru-RU', 'ja-JP', 'de-DE'],
+  locales: ['ko-KR', 'en-US', 'ru-RU', 'ja-JP', 'de-DE', 'zh-CN'],
   defaultLocale,
   localePrefix: 'never',
   domains:
@@ -23,6 +24,7 @@ export const routing = defineRouting({
           { domain: `ru.${baseDomain}`, defaultLocale: 'ru-RU', locales: ['ru-RU'] },
           { domain: `ja.${baseDomain}`, defaultLocale: 'ja-JP', locales: ['ja-JP'] },
           { domain: `de.${baseDomain}`, defaultLocale: 'de-DE', locales: ['de-DE'] },
+          { domain: `zh.${baseDomain}`, defaultLocale: 'zh-CN', locales: ['zh-CN'] },
         ]
       : [{ domain: baseDomain, defaultLocale, locales: [defaultLocale] }],
 });
