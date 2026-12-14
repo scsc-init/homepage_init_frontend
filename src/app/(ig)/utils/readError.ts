@@ -13,3 +13,9 @@ export const readError = async (res: Response) => {
     return base;
   }
 };
+
+/** 실패 응답 본문의 `detail` 문자열만 꺼냅니다. 없거나 JSON이 아니면 undefined. */
+export const readErrorDetail = async (res: Response): Promise<string | undefined> => {
+  const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+  return typeof body?.detail === 'string' && body.detail ? body.detail : undefined;
+};

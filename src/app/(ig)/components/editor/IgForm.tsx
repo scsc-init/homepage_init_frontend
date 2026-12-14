@@ -1,11 +1,34 @@
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
+import type {
+  Control,
+  FieldErrors,
+  SubmitHandler,
+  UseFormHandleSubmit,
+  UseFormRegister,
+} from 'react-hook-form';
 import TextInput from '@/components/form-control/TextInput';
 import EditorInput from '@/components/form-control/EditorInput';
 import DropdownInput from '@/components/form-control/DropdownInput';
 import ToggleInput from '@/components/form-control/ToggleInput';
 import ButtonInput from '@/components/form-control/ButtonInput';
 import TextListInput from '@/components/form-control/TextListInput';
+import type { IgKind } from '@/app/(ig)/components/detail/types';
+import type { IgFormValues } from '@/app/(ig)/components/editor/types';
 import styles from './IgEditorPage.module.css';
+
+type IgFormProps = {
+  kind: IgKind;
+  register: UseFormRegister<IgFormValues>;
+  control: Control<IgFormValues>;
+  handleSubmit: UseFormHandleSubmit<IgFormValues>;
+  onSubmit: SubmitHandler<IgFormValues>;
+  editorKey: number;
+  isCreate: boolean;
+  errors?: FieldErrors<IgFormValues>;
+  afterFields?: ReactNode;
+  submitDisabled?: boolean;
+};
 
 export default function IgForm({
   kind,
@@ -18,7 +41,7 @@ export default function IgForm({
   errors,
   afterFields,
   submitDisabled,
-}) {
+}: IgFormProps) {
   const t = useTranslations('Ig');
   const kindLabel = t(`kind.${kind}`);
 
