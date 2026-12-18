@@ -8,7 +8,13 @@ import styles from '../about.module.css';
 export const dynamic = 'force-dynamic';
 
 function hasTranslatedRules(locale: string) {
-  return locale === 'en-US' || locale === 'ru-RU' || locale === 'ja-JP';
+  return (
+    locale === 'en-US' ||
+    locale === 'ru-RU' ||
+    locale === 'ja-JP' ||
+    locale === 'de-DE' ||
+    locale === 'zh-CN'
+  );
 }
 
 async function fetchMarkdown(locale: string) {
