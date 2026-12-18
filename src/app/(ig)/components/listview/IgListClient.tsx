@@ -8,10 +8,11 @@ import { sortSigPigTags, type SigPigTag } from '@/app/(ig)/utils/sortSigPigTags'
 import type { IgListItem } from './types';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LuCrown } from 'react-icons/lu';
 import { useMe } from '@/util/hooks/useMe';
-import { is_sigpig_join_available } from '@/util/constants';
+import { GROUP_RECRUITMENT_DEADLINE_KV_KEY, is_sigpig_join_available } from '@/util/constants';
+import { getKvClient } from '@/util/fetch/client-util';
 import styles from './IgList.module.css';
 
 export default function IgListClient({
@@ -29,12 +30,28 @@ export default function IgListClient({
 }) {
   const { me } = useMe();
   const t = useTranslations('Ig');
+  const [recruitmentDeadline, setRecruitmentDeadline] = useState('');
   const myId = me?.id ? String(me.id) : '';
   const [sortOrder, setSortOrder] = useState<SortOrder>('latest');
   const [selectedTags, setSelectedTags] = useState(
     Array.isArray(initialFilterTags) ? initialFilterTags.filter(Boolean) : [],
   );
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    let isCurrent = true;
+    getKvClient(GROUP_RECRUITMENT_DEADLINE_KV_KEY)
+      .then((value) => {
+        if (isCurrent) setRecruitmentDeadline(value);
+      })
+      .catch(() => {
+        if (isCurrent) setRecruitmentDeadline('');
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -135,6 +152,7 @@ export default function IgListClient({
           const admissionAvailable = is_sigpig_join_available(
             item.status,
             item.is_rolling_admission,
+            recruitmentDeadline,
           );
           const admissionLabel =
             item.is_rolling_admission === 'never'
@@ -187,6 +205,7 @@ export default function IgListClient({
                     status={item.status}
                     admission={item.is_rolling_admission}
                     label={admissionLabel}
+                    recruitmentDeadline={recruitmentDeadline}
                   />
                 </div>
               </div>
@@ -261,12 +280,14 @@ function AdmissionIndicator({
   status,
   admission,
   label,
+  recruitmentDeadline,
 }: {
   status: string;
   admission: string;
   label: string;
+  recruitmentDeadline: string;
 }) {
-  const isAvailable = is_sigpig_join_available(status, admission);
+  const isAvailable = is_sigpig_join_available(status, admission, recruitmentDeadline);
   const className =
     admission === 'always' && isAvailable
       ? styles.admissionAlways

@@ -93,7 +93,11 @@ export default function IgClient({
   const localizedRecruitmentDeadline = recruitmentDeadline
     ? formatIsoDateForLocale(recruitmentDeadline, locale)
     : '';
-  const admissionAvailable = isJoinAvailable(item.status, item.is_rolling_admission);
+  const admissionAvailable = isJoinAvailable(
+    item.status,
+    item.is_rolling_admission,
+    recruitmentDeadline,
+  );
   const admissionLabel =
     item.is_rolling_admission === 'never'
       ? t('joinNeverLabel')
@@ -141,7 +145,9 @@ export default function IgClient({
           />
           <span>
             {admissionLabel}
-            {isCurrentlyRecruiting && localizedRecruitmentDeadline.trim()
+            {isCurrentlyRecruiting &&
+            isJoinAvailable(item.status, item.is_rolling_admission, recruitmentDeadline) &&
+            localizedRecruitmentDeadline.trim()
               ? ' · ' + t('recruitmentDeadline', { date: localizedRecruitmentDeadline })
               : ''}
           </span>
@@ -149,7 +155,7 @@ export default function IgClient({
       </div>
       {!isLoading && me ? (
         <div className={styles.actionRow}>
-          {isJoinAvailable(item.status, item.is_rolling_admission) ? (
+          {admissionAvailable ? (
             <IgJoinLeaveButton kind={kind} igId={itemId} initialIsMember={isMember} />
           ) : null}
           <EditIgButton kind={kind} itemId={itemId} canEdit={canEdit} />
