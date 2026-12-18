@@ -1,8 +1,9 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import AdmissionIndicator from '@/app/(ig)/components/AdmissionIndicator';
 import EditIgButton from '@/app/(ig)/components/detail/EditIgButton';
 import IgContents from '@/app/(ig)/components/detail/IgContents';
 import IgDeleteButton from '@/app/(ig)/components/detail/IgDeleteButton';
@@ -18,7 +19,6 @@ import {
 import { getMemberIdentity } from '@/app/(ig)/utils/memberIdentity';
 import { useMe } from '@/util/hooks/useMe';
 import { getKvClient } from '@/util/fetch/client-util';
-import { formatIsoDateForLocale } from '@/util/date';
 import styles from './IgDetail.module.css';
 import type { IgDetail, IgKind, IgMember, IgWebsite } from './types';
 
@@ -46,7 +46,6 @@ export default function IgClient({
   itemId,
 }: IgClientProps) {
   const { me, isLoading } = useMe();
-  const locale = useLocale();
   const t = useTranslations('Ig');
   const [recruitmentDeadline, setRecruitmentDeadline] = useState('');
   const isJoinAvailable = JOIN_AVAILABILITY[kind];
@@ -90,28 +89,11 @@ export default function IgClient({
   const normalizedTagText = sortSigPigTags(item?.tags)
     .map((tag) => String(tag?.text ?? '').trim())
     .filter(Boolean);
-  const localizedRecruitmentDeadline = recruitmentDeadline
-    ? formatIsoDateForLocale(recruitmentDeadline, locale)
-    : '';
   const admissionAvailable = isJoinAvailable(
     item.status,
     item.is_rolling_admission,
     recruitmentDeadline,
   );
-  const admissionLabel =
-    item.is_rolling_admission === 'never'
-      ? t('joinNeverLabel')
-      : item.is_rolling_admission === 'always' && admissionAvailable
-        ? t('joinAlwaysLabel')
-        : item.is_rolling_admission === 'during_recruiting' && admissionAvailable
-          ? t('joinRecruitingLabel')
-          : t('joinUnavailableLabel');
-  const admissionClassName =
-    item.is_rolling_admission === 'always' && admissionAvailable
-      ? styles.admissionAlways
-      : item.is_rolling_admission === 'during_recruiting' && admissionAvailable
-        ? styles.admissionRecruiting
-        : styles.admissionClosed;
 
   return (
     <div className={styles.detailContainer}>
@@ -137,21 +119,12 @@ export default function IgClient({
         {normalizedTagText.length > 0 ? (
           <span>{normalizedTagText.map((text) => `#${text}`).join(' ')}</span>
         ) : null}
-        <span className={styles.admissionInfo}>
-          <span
-            className={`${styles.admissionDot} ${admissionClassName}`}
-            role="img"
-            aria-label={admissionLabel}
-          />
-          <span>
-            {admissionLabel}
-            {isCurrentlyRecruiting &&
-            isJoinAvailable(item.status, item.is_rolling_admission, recruitmentDeadline) &&
-            localizedRecruitmentDeadline.trim()
-              ? ' · ' + t('recruitmentDeadline', { date: localizedRecruitmentDeadline })
-              : ''}
-          </span>
-        </span>
+        <AdmissionIndicator
+          status={item.status}
+          admission={item.is_rolling_admission}
+          recruitmentDeadline={isCurrentlyRecruiting ? recruitmentDeadline : ''}
+          variant="detail"
+        />
       </div>
       {!isLoading && me ? (
         <div className={styles.actionRow}>

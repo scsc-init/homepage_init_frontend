@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import SortDropdown, { type SortOrder } from '@/components/common/SortDropdown';
 import Button from '@/components/common/Button';
+import AdmissionIndicator from '@/app/(ig)/components/AdmissionIndicator';
 import type { IgDetail } from '@/app/(ig)/components/detail/types';
 import { sortSigPigTags, type SigPigTag } from '@/app/(ig)/utils/sortSigPigTags';
 import type { IgListItem } from './types';
@@ -11,7 +12,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { LuCrown } from 'react-icons/lu';
 import { useMe } from '@/util/hooks/useMe';
-import { GROUP_RECRUITMENT_DEADLINE_KV_KEY, is_sigpig_join_available } from '@/util/constants';
+import { GROUP_RECRUITMENT_DEADLINE_KV_KEY } from '@/util/constants';
 import { getKvClient } from '@/util/fetch/client-util';
 import styles from './IgList.module.css';
 
@@ -149,19 +150,6 @@ export default function IgListClient({
           const itemKey = String(item.id);
           const isJoined = myJoinedIds.has(itemKey);
           const isMine = myOwnedIds.has(itemKey);
-          const admissionAvailable = is_sigpig_join_available(
-            item.status,
-            item.is_rolling_admission,
-            recruitmentDeadline,
-          );
-          const admissionLabel =
-            item.is_rolling_admission === 'never'
-              ? t('joinNeverLabel')
-              : item.is_rolling_admission === 'always' && admissionAvailable
-                ? t('joinAlwaysLabel')
-                : item.is_rolling_admission === 'during_recruiting' && admissionAvailable
-                  ? t('joinRecruitingLabel')
-                  : t('joinUnavailableLabel');
           return (
             <Link
               key={item.id}
@@ -204,8 +192,9 @@ export default function IgListClient({
                   <AdmissionIndicator
                     status={item.status}
                     admission={item.is_rolling_admission}
-                    label={admissionLabel}
                     recruitmentDeadline={recruitmentDeadline}
+                    showRecruitmentDeadline={false}
+                    variant="list"
                   />
                 </div>
               </div>
@@ -273,33 +262,6 @@ function SigPigTagList({
         </span>
       ))}
     </div>
-  );
-}
-
-function AdmissionIndicator({
-  status,
-  admission,
-  label,
-  recruitmentDeadline,
-}: {
-  status: string;
-  admission: string;
-  label: string;
-  recruitmentDeadline: string;
-}) {
-  const isAvailable = is_sigpig_join_available(status, admission, recruitmentDeadline);
-  const className =
-    admission === 'always' && isAvailable
-      ? styles.admissionAlways
-      : admission === 'during_recruiting' && isAvailable
-        ? styles.admissionRecruiting
-        : styles.admissionClosed;
-
-  return (
-    <span className={styles.admissionInfo}>
-      <span>{label}</span>
-      <span className={cx(styles.admissionDot, className)} aria-hidden="true" />
-    </span>
   );
 }
 
