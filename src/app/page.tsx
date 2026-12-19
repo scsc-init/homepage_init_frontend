@@ -1,4 +1,6 @@
 import { getTranslations } from 'next-intl/server';
+import en from '../../messages/en-US.json';
+import ko from '../../messages/ko-KR.json';
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -37,7 +39,7 @@ const richText = {
 
 export default async function HomePage() {
   const t = await getTranslations('Home');
-  const taglines = ['Seoul National University Computer Study Club', t('clubName')];
+  const taglines = [...new Set([t('clubName'), ko.Home.clubName, en.Home.clubName])];
   return (
     <>
       <RefreshJWTClient />
