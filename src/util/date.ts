@@ -32,16 +32,17 @@ export function formatIsoDateForLocale(value: string, locale: string): string {
   return date ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(date) : value;
 }
 
-export function isIsoDatePast(value: string, timeZone = 'Asia/Seoul'): boolean {
-  if (!parseIsoDate(value)) return false;
-
+export function getSeoulDateKey(now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
+    timeZone: 'Asia/Seoul',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(new Date());
+  }).formatToParts(now);
   const partByType = Object.fromEntries(parts.map(({ type, value: part }) => [type, part]));
-  const today = `${partByType.year.padStart(4, '0')}-${partByType.month}-${partByType.day}`;
-  return value < today;
+  return `${partByType.year.padStart(4, '0')}-${partByType.month}-${partByType.day}`;
+}
+
+export function isIsoDatePast(value: string, currentSeoulDate = getSeoulDateKey()): boolean {
+  return Boolean(parseIsoDate(value)) && value < currentSeoulDate;
 }

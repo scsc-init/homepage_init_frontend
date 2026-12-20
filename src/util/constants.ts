@@ -193,6 +193,7 @@ export function is_sigpig_join_available(
   status: string,
   is_rolling_admission: string,
   recruitmentDeadline = '',
+  currentSeoulDate?: string,
 ): boolean {
   const s = String(status).toLowerCase();
   const r = String(is_rolling_admission).toLowerCase();
@@ -204,7 +205,7 @@ export function is_sigpig_join_available(
   }
 
   if (r === 'during_recruiting') {
-    return s === 'recruiting' && !isIsoDatePast(recruitmentDeadline);
+    return s === 'recruiting' && !isIsoDatePast(recruitmentDeadline, currentSeoulDate);
   }
 
   return false;

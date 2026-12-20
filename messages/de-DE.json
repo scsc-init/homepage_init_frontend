@@ -370,6 +370,7 @@
     "recruitmentDeadlineDate": "Aufnahmefrist",
     "recruitmentDeadlineLoadError": "Die Aufnahmefrist konnte nicht geladen werden. Bitte versuche es erneut.",
     "recruitmentDeadlineInvalidFormat": "Der gespeicherte Wert entspricht nicht dem Format YYYY-MM-DD. Wähle ein neues Datum oder klicke auf „Leeren“, um ihn zurückzusetzen.",
+    "recruitmentDeadlineInvalidInput": "Gib ein gültiges Datum im Format YYYY-MM-DD ein.",
     "statusLoadFailed": "Der Status konnte nicht geladen werden.",
     "enrollmentPolicyLoading": "Mitgliedschaftsregelung wird geladen …",
     "enrollmentStart": "Bei einer Anmeldung gilt die Mitgliedschaft bis",
@@ -751,6 +752,9 @@
     "joinAlwaysLabel": "Jederzeit offen für neue Mitglieder",
     "joinRecruitingLabel": "Aufnahme läuft",
     "joinUnavailableLabel": "Aufnahme geschlossen",
+    "recruitmentDeadlineChecking": "Aufnahmefrist wird geprüft",
+    "recruitmentDeadlineReadError": "Die Aufnahmefrist konnte nicht geladen werden.",
+    "recruitmentDeadlineRetry": "Erneut versuchen",
     "joinNeverLabel": "Es werden grundsätzlich keine neuen Mitglieder aufgenommen",
     "recruitmentDeadline": "Aufnahmefrist: {date}",
     "titlePlaceholder": {

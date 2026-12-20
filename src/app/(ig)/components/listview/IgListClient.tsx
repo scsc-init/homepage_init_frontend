@@ -14,6 +14,7 @@ import { LuCrown } from 'react-icons/lu';
 import { useMe } from '@/util/hooks/useMe';
 import { GROUP_RECRUITMENT_DEADLINE_KV_KEY } from '@/util/constants';
 import { getKvClient } from '@/util/fetch/client-util';
+import { useSeoulDate } from '@/util/hooks/useSeoulDate';
 import styles from './IgList.module.css';
 
 export default function IgListClient({
@@ -30,8 +31,13 @@ export default function IgListClient({
   createHref: string;
 }) {
   const { me } = useMe();
+  const currentSeoulDate = useSeoulDate();
   const t = useTranslations('Ig');
   const [recruitmentDeadline, setRecruitmentDeadline] = useState('');
+  const [deadlineStatus, setDeadlineStatus] = useState<'loading' | 'loaded' | 'error'>(
+    'loading',
+  );
+  const [deadlineAttempt, setDeadlineAttempt] = useState(0);
   const myId = me?.id ? String(me.id) : '';
   const [sortOrder, setSortOrder] = useState<SortOrder>('latest');
   const [selectedTags, setSelectedTags] = useState(
@@ -41,18 +47,26 @@ export default function IgListClient({
 
   useEffect(() => {
     let isCurrent = true;
+    setDeadlineStatus('loading');
     getKvClient(GROUP_RECRUITMENT_DEADLINE_KV_KEY)
       .then((value) => {
-        if (isCurrent) setRecruitmentDeadline(value);
+        if (!isCurrent) return;
+        setRecruitmentDeadline(value);
+        setDeadlineStatus('loaded');
       })
       .catch(() => {
-        if (isCurrent) setRecruitmentDeadline('');
+        if (isCurrent) setDeadlineStatus('error');
       });
 
     return () => {
       isCurrent = false;
     };
-  }, []);
+  }, [deadlineAttempt]);
+
+  const retryDeadlineLoad = () => {
+    setDeadlineStatus('loading');
+    setDeadlineAttempt((attempt) => attempt + 1);
+  };
 
   const router = useRouter();
   const pathname = usePathname();
@@ -145,6 +159,18 @@ export default function IgListClient({
         })}
       </div>
 
+      {deadlineStatus === 'error' &&
+      sortedItems.some(
+        (item) =>
+          item.is_rolling_admission === 'during_recruiting' &&
+          String(item.status).toLowerCase() === 'recruiting',
+      ) ? (
+        <div role="alert">
+          {t('recruitmentDeadlineReadError')}{' '}
+          <Button onClick={retryDeadlineLoad}>{t('recruitmentDeadlineRetry')}</Button>
+        </div>
+      ) : null}
+
       <div className={styles.list}>
         {sortedItems.map((item) => {
           const itemKey = String(item.id);
@@ -193,6 +219,8 @@ export default function IgListClient({
                     status={item.status}
                     admission={item.is_rolling_admission}
                     recruitmentDeadline={recruitmentDeadline}
+                    currentSeoulDate={currentSeoulDate}
+                    deadlineStatus={deadlineStatus}
                     showRecruitmentDeadline={false}
                     variant="list"
                   />

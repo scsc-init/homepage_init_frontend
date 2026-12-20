@@ -370,6 +370,7 @@
     "recruitmentDeadlineDate": "Дата окончания набора",
     "recruitmentDeadlineLoadError": "Не удалось загрузить дату окончания набора. Попробуйте ещё раз.",
     "recruitmentDeadlineInvalidFormat": "Сохранённое значение не соответствует формату YYYY-MM-DD. Выберите новую дату или нажмите «Очистить».",
+    "recruitmentDeadlineInvalidInput": "Укажите корректную дату в формате YYYY-MM-DD.",
     "statusLoadFailed": "Не удалось загрузить статус.",
     "enrollmentPolicyLoading": "Загрузка правил приёма",
     "enrollmentStart": "При вступлении сейчас членство действует до",
@@ -751,6 +752,9 @@
     "joinAlwaysLabel": "Постоянный набор",
     "joinRecruitingLabel": "Идёт набор",
     "joinUnavailableLabel": "Набор закрыт",
+    "recruitmentDeadlineChecking": "Проверка срока окончания набора",
+    "recruitmentDeadlineReadError": "Не удалось загрузить срок окончания набора.",
+    "recruitmentDeadlineRetry": "Повторить",
     "joinNeverLabel": "Никогда не принимает новых участников",
     "recruitmentDeadline": "Срок окончания набора: {date}",
     "titlePlaceholder": {

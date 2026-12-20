@@ -35,3 +35,13 @@
 .closed {
   background-color: var(--color-admission-closed);
 }
+
+.retry {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-button-bg);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

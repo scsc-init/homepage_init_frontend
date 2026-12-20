@@ -370,6 +370,7 @@
     "recruitmentDeadlineDate": "截止日期",
     "recruitmentDeadlineLoadError": "无法加载招募截止日期，请重试。",
     "recruitmentDeadlineInvalidFormat": "已保存的值不是 YYYY-MM-DD 格式。请选择新日期，或点击“清空”进行重置。",
+    "recruitmentDeadlineInvalidInput": "请输入有效的 YYYY-MM-DD 日期。",
     "statusLoadFailed": "无法加载状态。",
     "enrollmentPolicyLoading": "正在加载入会政策",
     "enrollmentStart": "现在加入后，会员资格有效期至",
@@ -751,6 +752,9 @@
     "joinAlwaysLabel": "长期招募",
     "joinRecruitingLabel": "正在招募",
     "joinUnavailableLabel": "招募已截止",
+    "recruitmentDeadlineChecking": "正在检查招募截止日期",
+    "recruitmentDeadlineReadError": "无法加载招募截止日期。",
+    "recruitmentDeadlineRetry": "重试",
     "joinNeverLabel": "始终不接受新成员",
     "recruitmentDeadline": "招募截止日期：{date}",
     "titlePlaceholder": {

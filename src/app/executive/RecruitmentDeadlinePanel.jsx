@@ -38,6 +38,11 @@ export default function RecruitmentDeadlinePanel() {
 
   const saveDeadline = async () => {
     if (loadStatus !== 'loaded' || isSaving) return;
+    if (deadline !== '' && !parseIsoDate(deadline)) {
+      alert(t('recruitmentDeadlineInvalidInput'));
+      return;
+    }
+
     setIsSaving(true);
     try {
       const response = await setKvClient(GROUP_RECRUITMENT_DEADLINE_KV_KEY, deadline);
