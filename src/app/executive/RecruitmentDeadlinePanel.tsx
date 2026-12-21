@@ -1,16 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import type { ChangeEvent } from 'react';
 import { useEffect, useState } from 'react';
 import * as AdminLayout from '@/app/executive/AdminLayout';
 import { GROUP_RECRUITMENT_DEADLINE_KV_KEY } from '@/util/constants';
 import { getKvClient, setKvClient } from '@/util/fetch/client-util';
 import { parseIsoDate } from '@/util/date';
 
+type LoadStatus = 'loading' | 'loaded' | 'error';
+
 export default function RecruitmentDeadlinePanel() {
   const t = useTranslations('Executive');
   const [deadline, setDeadline] = useState('');
-  const [loadStatus, setLoadStatus] = useState('loading');
+  const [loadStatus, setLoadStatus] = useState<LoadStatus>('loading');
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [hasUnrecognizedValue, setHasUnrecognizedValue] = useState(false);
   const [hasEdited, setHasEdited] = useState(false);
@@ -55,8 +58,9 @@ export default function RecruitmentDeadlinePanel() {
       } else {
         alert(t('saveError'));
       }
-    } catch (error) {
-      alert(t('saveFailedPrefix') + (error?.message || t('networkError')));
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : t('networkError');
+      alert(t('saveFailedPrefix') + errorMessage);
     } finally {
       setIsSaving(false);
     }
@@ -91,7 +95,7 @@ export default function RecruitmentDeadlinePanel() {
         id="group-recruitment-deadline"
         type="date"
         value={deadline}
-        onChange={(event) => {
+        onChange={(event: ChangeEvent<HTMLInputElement>) => {
           setDeadline(event.target.value);
           setHasEdited(true);
         }}

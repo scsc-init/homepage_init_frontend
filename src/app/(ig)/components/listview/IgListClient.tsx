@@ -162,8 +162,8 @@ export default function IgListClient({
       {deadlineStatus === 'error' &&
       sortedItems.some(
         (item) =>
-          item.is_rolling_admission === 'during_recruiting' &&
-          String(item.status).toLowerCase() === 'recruiting',
+          item.is_rolling_admission.toLowerCase() === 'during_recruiting' &&
+          item.status.toLowerCase() === 'recruiting',
       ) ? (
         <div role="alert">
           {t('recruitmentDeadlineReadError')}{' '}

@@ -54,10 +54,9 @@ export default function IgClient({
     'loading',
   );
   const [deadlineAttempt, setDeadlineAttempt] = useState(0);
-  const isJoinAvailable = JOIN_AVAILABILITY[kind];
   const isCurrentlyRecruiting =
-    item.is_rolling_admission === 'during_recruiting' &&
-    is_sigpig_join_available(item.status, item.is_rolling_admission);
+    item.is_rolling_admission.toLowerCase() === 'during_recruiting' &&
+    item.status.toLowerCase() === 'recruiting';
 
   useEffect(() => {
     if (!isCurrentlyRecruiting) {
@@ -90,6 +89,7 @@ export default function IgClient({
     setDeadlineAttempt((attempt) => attempt + 1);
   };
 
+  const isJoinAvailable = JOIN_AVAILABILITY[kind];
   if (!isJoinAvailable) {
     console.error(`IgClient: unsupported kind ${kind}`);
     return null;
