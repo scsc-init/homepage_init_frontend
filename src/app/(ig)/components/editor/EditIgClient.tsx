@@ -5,6 +5,10 @@ import { fetchBackendClient } from '@/util/fetch/client';
 import IgForm from '@/app/(ig)/components/editor/IgForm';
 import SigTagManager from '@/app/(ig)/components/editor/SigTagManager';
 import styles from '@/app/(ig)/components/editor/IgEditorPage.module.css';
+import type { IgDetail, IgKind } from '@/app/(ig)/components/detail/types';
+import type { IgFormValues, SigTagManagerHandle } from '@/app/(ig)/components/editor/types';
+import { isAdmissionMode } from '@/app/(ig)/components/editor/types';
+import { readError } from '@/app/(ig)/utils/readError';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -13,7 +17,14 @@ import { pushLoginWithRedirect } from '@/util/loginRedirect';
 import { useMe } from '@/util/hooks/useMe';
 import { mapWebsitesForForm, sanitizeWebsites } from '@/util/websites';
 
-const EDIT_CONFIG = {
+type EditIgClientProps = {
+  kind: IgKind;
+  itemId: string;
+  item: IgDetail;
+  article: { content: string };
+};
+
+const EDIT_CONFIG: Record<IgKind, { routeBase: string }> = {
   sig: {
     routeBase: '/sig',
   },
@@ -31,34 +42,36 @@ function useMounted() {
   return mounted;
 }
 
-function generateDefaultForms(item, article) {
+function generateDefaultForms(item: IgDetail, article: { content: string }): IgFormValues {
   return {
     title: item?.title ?? '',
     description: item?.description ?? '',
     editor: article?.content ?? '',
     should_extend: item?.should_extend ?? false,
-    is_rolling_admission:
-      typeof item?.is_rolling_admission === 'string'
-        ? item.is_rolling_admission
-        : 'during_recruiting',
+    is_rolling_admission: isAdmissionMode(item?.is_rolling_admission)
+      ? item.is_rolling_admission
+      : 'during_recruiting',
     websites:
       item && Array.isArray(item.websites) && item.websites.length > 0
         ? mapWebsitesForForm(item.websites)
         : [{ url: '' }],
+    tagTexts: [],
+    pendingTags: [],
   };
 }
 
-export default function EditIgClient({ kind, itemId, item, article }) {
+export default function EditIgClient({ kind, itemId, item, article }: EditIgClientProps) {
   const config = EDIT_CONFIG[kind];
   const t = useTranslations('Ig');
   const kindLabel = t(`kind.${kind}`);
   const { me, isLoading, isUnauthenticated } = useMe();
   const router = useRouter();
   const isFormSubmitted = useRef(false);
-  const tagManagerRef = useRef(null);
+  const tagManagerRef = useRef<SigTagManagerHandle>(null);
   const [submitting, setSubmitting] = useState(false);
   const mounted = useMounted();
   const [editorKey, setEditorKey] = useState(0);
+  const isExecutive = (me?.role ?? 0) >= minExecutiveLevel;
 
   useEffect(() => {
     if (isUnauthenticated) pushLoginWithRedirect(router);
@@ -70,36 +83,21 @@ export default function EditIgClient({ kind, itemId, item, article }) {
     handleSubmit,
     reset,
     formState: { isDirty, errors },
-  } = useForm({
+  } = useForm<IgFormValues>({
     defaultValues: generateDefaultForms(item, article),
   });
 
   useEffect(() => {
-    const handleBeforeUnload = (e) => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!isFormSubmitted.current && isDirty) {
         e.preventDefault();
         e.returnValue = '';
       }
     };
 
-    const handleRouteChange = () => {
-      if (!isFormSubmitted.current && isDirty) {
-        const confirmed = confirm(t('unsaved'));
-        if (!confirmed) {
-          router.events.emit('routeChangeError');
-          throw 'Route change aborted by user.';
-        }
-      }
-    };
-
     window.addEventListener('beforeunload', handleBeforeUnload);
-    router.events?.on?.('routeChangeStart', handleRouteChange);
-
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      router.events?.off?.('routeChangeStart', handleRouteChange);
-    };
-  }, [isDirty, router, t]);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
 
   useEffect(() => {
     if (item && article && mounted && !isDirty) {
@@ -108,7 +106,7 @@ export default function EditIgClient({ kind, itemId, item, article }) {
     }
   }, [item, article, mounted, isDirty, reset]);
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data: IgFormValues) => {
     if (submitting) return;
 
     if (!me) {
@@ -122,10 +120,9 @@ export default function EditIgClient({ kind, itemId, item, article }) {
     setSubmitting(true);
 
     try {
-      const endpoint =
-        me.role >= minExecutiveLevel
-          ? `/api/sig/${itemId}/update/executive`
-          : `/api/sig/${itemId}/update`;
+      const endpoint = isExecutive
+        ? `/api/sig/${itemId}/update/executive`
+        : `/api/sig/${itemId}/update`;
 
       const res = await fetchBackendClient(endpoint, {
         method: 'POST',
@@ -150,11 +147,10 @@ export default function EditIgClient({ kind, itemId, item, article }) {
         alert(t('loginRequired'));
         pushLoginWithRedirect(router);
       } else {
-        const err = await res.json();
-        alert(t('editFailure', { kind: kindLabel }) + (err.detail ?? JSON.stringify(err)));
+        alert(t('editFailure', { kind: kindLabel }) + (await readError(res)));
       }
     } catch (err) {
-      alert(err.message || t('networkError'));
+      alert((err instanceof Error && err.message) || t('networkError'));
     } finally {
       setSubmitting(false);
     }
@@ -182,7 +178,7 @@ export default function EditIgClient({ kind, itemId, item, article }) {
               ref={tagManagerRef}
               sigId={itemId}
               initialTags={item?.tags}
-              isExecutive={Boolean(me?.role >= minExecutiveLevel)}
+              isExecutive={isExecutive}
               disabled={submitting}
               targetLabel={kindLabel}
             />

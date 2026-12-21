@@ -1,16 +1,22 @@
 import { getTranslations } from 'next-intl/server';
 import EditIgClient from '@/app/(ig)/components/editor/EditIgClient';
 import styles from '@/app/(ig)/components/editor/IgEditorPage.module.css';
+import type { IgDetail, IgKind, IgParams } from '@/app/(ig)/components/detail/types';
 import { fetchBackendServerJson } from '@/util/fetch/server';
 
-export default async function EditIgPage({ kind, params }) {
+type EditIgPageProps = {
+  kind: IgKind;
+  params: IgParams;
+};
+
+export default async function EditIgPage({ kind, params }: EditIgPageProps) {
   const t = await getTranslations('Ig');
   const kindLabel = t(`kind.${kind}`);
   const { id } = await params;
 
-  let item;
+  let item: IgDetail;
   try {
-    item = await fetchBackendServerJson('GET', `/api/sig/${id}`);
+    item = await fetchBackendServerJson<IgDetail>('GET', `/api/sig/${id}`);
   } catch {
     return (
       <div className={styles.container}>

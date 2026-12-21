@@ -28,6 +28,7 @@ export interface IgDetail {
   created_semester?: number | null;
   status: string;
   is_rolling_admission: string;
+  should_extend?: boolean;
   tags?: { id: number; text: string; is_major: boolean }[];
   websites?: IgWebsite[];
   members?: (IgMember | { user: IgMember })[] | null;

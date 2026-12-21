@@ -5,6 +5,14 @@ import { fetchBackendClient } from '@/util/fetch/client';
 import IgForm from '@/app/(ig)/components/editor/IgForm';
 import SigTagManager, { createIgTag } from '@/app/(ig)/components/editor/SigTagManager';
 import styles from '@/app/(ig)/components/editor/IgEditorPage.module.css';
+import type { IgKind } from '@/app/(ig)/components/detail/types';
+import type {
+  AdmissionMode,
+  IgFormValues,
+  IgTag,
+  PendingTag,
+} from '@/app/(ig)/components/editor/types';
+import { readError, readErrorDetail } from '@/app/(ig)/utils/readError';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -13,33 +21,44 @@ import { pushLoginWithRedirect } from '@/util/loginRedirect';
 import { useMe } from '@/util/hooks/useMe';
 import { sanitizeWebsites } from '@/util/websites';
 
-const CREATE_CONFIG = {
-  sig: {
-    storageKey: 'sigForm',
-    routeBase: '/sig',
-    tags: ['SIG'],
-    getDefaultRolling: (status) => (status === 'active' ? 'always' : 'during_recruiting'),
-    shouldWarnRolling: (status, value) => status === 'active' && !value,
-  },
-  'small-group': {
-    storageKey: 'smallGroupForm',
-    routeBase: '/small-group',
-    tags: ['소모임'],
-    getDefaultRolling: (status) => (status === 'active' ? 'always' : 'during_recruiting'),
-    shouldWarnRolling: (status, value) => status === 'active' && !value,
-  },
-  pig: {
-    storageKey: 'pigForm',
-    routeBase: '/pig',
-    tags: ['PIG'],
-    getDefaultRolling: (status) =>
-      typeof status === 'active' ? 'always' : 'during_recruiting',
-    shouldWarnRolling: (status, value) =>
-      status === 'active' && (value === 'during_recruiting' || value === 'never'),
-  },
+type CreateIgClientProps = {
+  kind: IgKind;
+  scscGlobalStatus: string | null;
 };
 
-async function registerPendingTag(tag, isExecutive, t) {
+type ErrorWithStatus = Error & { status?: number };
+
+const CREATE_CONFIG: Record<IgKind, { storageKey: string; routeBase: string; tags: string[] }> =
+  {
+    sig: {
+      storageKey: 'sigForm',
+      routeBase: '/sig',
+      tags: ['SIG'],
+    },
+    'small-group': {
+      storageKey: 'smallGroupForm',
+      routeBase: '/small-group',
+      tags: ['소모임'],
+    },
+    pig: {
+      storageKey: 'pigForm',
+      routeBase: '/pig',
+      tags: ['PIG'],
+    },
+  };
+
+// 학기 중(active)에는 모집 기간이 끝났으므로 '항상 가입 받기'가 아니면 아무도 가입할 수 없습니다.
+const getDefaultRolling = (status: string | null): AdmissionMode =>
+  status === 'active' ? 'always' : 'during_recruiting';
+
+const shouldWarnRolling = (status: string | null, value: AdmissionMode) =>
+  status === 'active' && value !== 'always';
+
+async function registerPendingTag(
+  tag: PendingTag,
+  isExecutive: boolean,
+  t: ReturnType<typeof useTranslations>,
+) {
   const response = await createIgTag(tag, isExecutive);
 
   if (response.ok) return;
@@ -47,29 +66,28 @@ async function registerPendingTag(tag, isExecutive, t) {
   if (response.status === 409) {
     const catalogResponse = await fetchBackendClient('/api/tags', { cache: 'no-store' });
     if (catalogResponse.ok) {
-      const catalog = await catalogResponse.json();
+      const catalog = (await catalogResponse.json()) as IgTag[];
       const existing = catalog.find((entry) => entry.text === tag.text);
       if (existing && (isExecutive || !existing.is_major)) return;
     }
   }
 
-  const error = await response.json().catch(() => null);
-  const message = typeof error?.detail === 'string' ? error.detail : t('tags.createError');
-  throw Object.assign(new Error(message), {
+  const detail = await readErrorDetail(response);
+  throw Object.assign(new Error(detail ?? t('tags.createError')), {
     status: response.status,
   });
 }
 
-export default function CreateIgClient({ kind, scscGlobalStatus }) {
+export default function CreateIgClient({ kind, scscGlobalStatus }: CreateIgClientProps) {
   const config = CREATE_CONFIG[kind];
   const t = useTranslations('Ig');
   const kindLabel = t(`kind.${kind}`);
   const router = useRouter();
   const { me: user, isLoading, isUnauthenticated } = useMe();
-  const isExecutive = Boolean(user?.role >= minExecutiveLevel);
+  const isExecutive = (user?.role ?? 0) >= minExecutiveLevel;
   const isFormSubmitted = useRef(false);
   const [submitting, setSubmitting] = useState(false);
-  const [loadedStorageKey, setLoadedStorageKey] = useState(null);
+  const [loadedStorageKey, setLoadedStorageKey] = useState<string | null>(null);
 
   const {
     register,
@@ -79,12 +97,14 @@ export default function CreateIgClient({ kind, scscGlobalStatus }) {
     reset,
     setValue,
     formState: { isDirty, errors },
-  } = useForm({
+  } = useForm<IgFormValues>({
     defaultValues: {
       title: '',
       description: '',
       editor: '',
-      is_rolling_admission: config.getDefaultRolling(scscGlobalStatus),
+      is_rolling_admission: getDefaultRolling(scscGlobalStatus),
+      websites: [],
+      should_extend: false,
       tagTexts: config.tags,
       pendingTags: [],
     },
@@ -94,7 +114,7 @@ export default function CreateIgClient({ kind, scscGlobalStatus }) {
     try {
       const saved = sessionStorage.getItem(config.storageKey);
       if (saved) {
-        const draft = JSON.parse(saved);
+        const draft = JSON.parse(saved) as Partial<IgFormValues>;
         reset({
           pendingTags: [],
           ...draft,
@@ -120,39 +140,24 @@ export default function CreateIgClient({ kind, scscGlobalStatus }) {
   }, [config.storageKey, loadedStorageKey, watched]);
 
   useEffect(() => {
-    const handleBeforeUnload = (e) => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!isFormSubmitted.current && isDirty) {
         e.preventDefault();
         e.returnValue = '';
       }
     };
 
-    const handleRouteChange = () => {
-      if (!isFormSubmitted.current && isDirty) {
-        const confirmed = confirm(t('unsaved'));
-        if (!confirmed) {
-          router.events.emit('routeChangeError');
-          throw 'Route change aborted by user.';
-        }
-      }
-    };
-
     window.addEventListener('beforeunload', handleBeforeUnload);
-    router.events?.on?.('routeChangeStart', handleRouteChange);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
 
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      router.events?.off?.('routeChangeStart', handleRouteChange);
-    };
-  }, [isDirty, router, t]);
-
-  const onSubmit = async (data) => {
+  const onSubmit = async (data: IgFormValues) => {
     if (submitting || isFormSubmitted.current) return;
 
     if (!user) {
       alert(t('retryLater'));
       return;
-    } else if (config.shouldWarnRolling(scscGlobalStatus, data.is_rolling_admission)) {
+    } else if (shouldWarnRolling(scscGlobalStatus, data.is_rolling_admission)) {
       if (!confirm(t('rollingWarning'))) {
         return;
       }
@@ -198,15 +203,14 @@ export default function CreateIgClient({ kind, scscGlobalStatus }) {
         alert(t('loginRequired'));
         pushLoginWithRedirect(router);
       } else {
-        const err = await res.json().catch(() => ({}));
-        alert(t('createFailure', { kind: kindLabel }) + (err.detail ?? JSON.stringify(err)));
+        alert(t('createFailure', { kind: kindLabel }) + (await readError(res)));
       }
     } catch (err) {
-      if (err?.status === 401) {
+      if ((err as ErrorWithStatus)?.status === 401) {
         alert(t('loginRequired'));
         pushLoginWithRedirect(router);
       } else {
-        alert(err?.message || t('networkError'));
+        alert((err instanceof Error && err.message) || t('networkError'));
       }
     } finally {
       setSubmitting(false);
