@@ -13,7 +13,8 @@ function hasTranslatedRules(locale: string) {
     locale === 'ru-RU' ||
     locale === 'ja-JP' ||
     locale === 'de-DE' ||
-    locale === 'zh-CN'
+    locale === 'zh-CN' ||
+    locale === 'zh-TW'
   );
 }
 
