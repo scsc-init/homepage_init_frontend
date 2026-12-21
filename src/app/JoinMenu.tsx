@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import styles from './page.module.css';
 import type { CSSProperties } from 'react';
@@ -12,6 +12,7 @@ const MENUS = [
     label: 'SIG/PIG',
     children: [
       { label: 'SIG', href: '/sig' },
+      { label: '소모임', labelKey: 'smallGroupLink', href: '/small-group' },
       { label: 'PIG', href: '/pig' },
     ],
   },
@@ -30,13 +31,20 @@ const DOT_R = 11;
 const TWIG_END = WORD_RIGHT - DOT_R;
 const STUB = 26;
 
-const FIRST_GAP = 74;
-const ROW_GAP = 72;
-const NOMINAL_ANCHOR_Y = 106;
-const TREE_H = NOMINAL_ANCHOR_Y + FIRST_GAP + ROW_GAP + 52;
+const TRUNK_X = TWIG_END - BRANCH_SPAN * 0.7;
+const TRUNK_MIN_INSET = 24;
+const WORD_LEFT_MIN = 12;
+const LABEL_GAP = 14;
+const MIN_STUB = 18;
 
-type Anchor = { x: number; y: number };
+const FIRST_GAP = 74;
+const ROW_GAP = 96;
+const NOMINAL_ANCHOR_Y = 106;
+const TREE_TAIL = 52;
+
+type Anchor = { left: number; x: number; y: number };
 const rowY = (anchorY: number, index: number) => anchorY + FIRST_GAP + index * ROW_GAP;
+const subKey = (menuLabel: string, href: string) => `${menuLabel}:${href}`;
 
 const DASH = 420;
 
@@ -46,7 +54,11 @@ export default function JoinMenu() {
   const [entered, setEntered] = useState(false);
   const [openLabel, setOpenLabel] = useState<string | null>(null);
   const [anchors, setAnchors] = useState<Record<string, Anchor>>({});
+  const [subWidths, setSubWidths] = useState<Record<string, number>>({});
   const textRefs = useRef<Record<string, SVGTextElement | null>>({});
+  const svgRefs = useRef<Record<string, SVGSVGElement | null>>({});
+  const subRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const locale = useLocale();
   const restoreScroll = useRef<(() => void) | null>(null);
 
   const measure = useCallback(() => {
@@ -56,12 +68,23 @@ export default function JoinMenu() {
       try {
         const box = node.getBBox();
         next[label] = {
+          left: box.x,
           x: box.x + box.width,
           y: box.y + box.height * 0.52,
         };
       } catch {}
     }
     setAnchors(next);
+
+    const widths: Record<string, number> = {};
+    for (const [key, link] of Object.entries(subRefs.current)) {
+      if (!link) continue;
+      const svg = svgRefs.current[key.split(':')[0]];
+      const svgWidth = svg?.getBoundingClientRect().width;
+      if (!svgWidth) continue;
+      widths[key] = (link.offsetWidth * VB_W) / svgWidth;
+    }
+    setSubWidths(widths);
   }, []);
 
   useEffect(() => {
@@ -69,7 +92,7 @@ export default function JoinMenu() {
     if (document.fonts?.ready) document.fonts.ready.then(measure).catch(() => {});
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [measure]);
+  }, [measure, locale]);
 
   useEffect(() => () => restoreScroll.current?.(), []);
 
@@ -130,7 +153,32 @@ export default function JoinMenu() {
           const hasChildren = Boolean(children);
           const open = openLabel === menu.label;
           const anchor = anchors[menu.label];
-          const height = hasChildren ? TREE_H : WORD_H;
+          const height = children
+            ? rowY(anchor?.y ?? NOMINAL_ANCHOR_Y, children.length - 1) + TREE_TAIL
+            : WORD_H;
+
+          const labelLeft = (href: string) => {
+            const width = subWidths[subKey(menu.label, href)];
+            return width === undefined ? undefined : WORD_RIGHT - width - LABEL_GAP;
+          };
+          const desiredTrunkX = children
+            ? Math.min(
+                TRUNK_X,
+                ...children.map((child) => (labelLeft(child.href) ?? Infinity) - MIN_STUB),
+              )
+            : TRUNK_X;
+          const shift = anchor
+            ? Math.max(
+                BRANCH_SPAN,
+                Math.min(
+                  anchor.x + TRUNK_MIN_INSET - desiredTrunkX,
+                  anchor.left - WORD_LEFT_MIN,
+                ),
+              )
+            : BRANCH_SPAN;
+          const trunkX = anchor
+            ? Math.max(anchor.x - shift + TRUNK_MIN_INSET, desiredTrunkX)
+            : TRUNK_X;
 
           return (
             <li
@@ -141,14 +189,18 @@ export default function JoinMenu() {
               style={
                 {
                   '--collapsed': `${(WORD_H / VB_W) * 100}%`,
-                  '--expanded': `${(TREE_H / VB_W) * 100}%`,
+                  '--expanded': `${(height / VB_W) * 100}%`,
                   '--order': index,
+                  '--shift': String(shift),
                 } as CSSProperties
               }
               onMouseEnter={hasChildren ? () => setOpenLabel(menu.label) : undefined}
               onMouseLeave={hasChildren ? () => setOpenLabel(null) : undefined}
             >
               <svg
+                ref={(node) => {
+                  svgRefs.current[menu.label] = node;
+                }}
                 className={styles.joinSvg}
                 viewBox={`0 0 ${VB_W} ${height}`}
                 style={{ aspectRatio: `${VB_W} / ${height}` }}
@@ -183,7 +235,7 @@ export default function JoinMenu() {
                   <g className={styles.joinBranch}>
                     <path
                       className={styles.joinBranchLine}
-                      d={`M ${anchor.x - BRANCH_SPAN} ${anchor.y} H ${TWIG_END}`}
+                      d={`M ${anchor.x - shift} ${anchor.y} H ${TWIG_END}`}
                       pathLength="1"
                       style={{ '--seq': 0 } as CSSProperties}
                     />
@@ -195,7 +247,7 @@ export default function JoinMenu() {
                     />
                     <path
                       className={styles.joinBranchLine}
-                      d={`M ${(anchor.x - BRANCH_SPAN + TWIG_END) / 2} ${anchor.y} V ${rowY(anchor.y, children!.length - 1)}`}
+                      d={`M ${trunkX} ${anchor.y} V ${rowY(anchor.y, children!.length - 1)}`}
                       pathLength="1"
                       style={{ '--seq': 1 } as CSSProperties}
                     />
@@ -203,7 +255,10 @@ export default function JoinMenu() {
                       <path
                         key={child.label}
                         className={styles.joinBranchLine}
-                        d={`M ${(anchor.x - BRANCH_SPAN + TWIG_END) / 2} ${rowY(anchor.y, childIndex)} h ${STUB}`}
+                        d={`M ${trunkX} ${rowY(anchor.y, childIndex)} H ${Math.max(
+                          trunkX + MIN_STUB,
+                          labelLeft(child.href) ?? trunkX + STUB,
+                        )}`}
                         pathLength="1"
                         style={{ '--seq': 2 + childIndex } as CSSProperties}
                       />
@@ -237,11 +292,14 @@ export default function JoinMenu() {
                         }
                       >
                         <Link
+                          ref={(node) => {
+                            subRefs.current[subKey(menu.label, child.href)] = node;
+                          }}
                           href={child.href}
                           className={styles.joinSubLink}
                           onClick={suppressSmoothScroll}
                         >
-                          {child.label}
+                          {'labelKey' in child ? t(child.labelKey) : child.label}
                         </Link>
                       </li>
                     ))}
