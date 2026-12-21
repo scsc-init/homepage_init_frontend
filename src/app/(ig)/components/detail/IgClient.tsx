@@ -1,7 +1,9 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import AdmissionIndicator from '@/app/(ig)/components/AdmissionIndicator';
 import EditIgButton from '@/app/(ig)/components/detail/EditIgButton';
 import IgContents from '@/app/(ig)/components/detail/IgContents';
 import IgDeleteButton from '@/app/(ig)/components/detail/IgDeleteButton';
@@ -9,9 +11,15 @@ import IgJoinLeaveButton from '@/app/(ig)/components/detail/IgJoinLeaveButton';
 import IgMembers from '@/app/(ig)/components/detail/IgMembers';
 import IgOwnerHandoverButton from '@/app/(ig)/components/detail/IgOwnerHandoverButton';
 import { sortSigPigTags } from '@/app/(ig)/utils/sortSigPigTags';
-import { is_sigpig_join_available, minExecutiveLevel } from '@/util/constants';
+import {
+  GROUP_RECRUITMENT_DEADLINE_KV_KEY,
+  is_sigpig_join_available,
+  minExecutiveLevel,
+} from '@/util/constants';
 import { getMemberIdentity } from '@/app/(ig)/utils/memberIdentity';
 import { useMe } from '@/util/hooks/useMe';
+import { getKvClient } from '@/util/fetch/client-util';
+import { useSeoulDate } from '@/util/hooks/useSeoulDate';
 import styles from './IgDetail.module.css';
 import type { IgDetail, IgKind, IgMember, IgWebsite } from './types';
 
@@ -39,9 +47,49 @@ export default function IgClient({
   itemId,
 }: IgClientProps) {
   const { me, isLoading } = useMe();
+  const currentSeoulDate = useSeoulDate();
   const t = useTranslations('Ig');
-  const isJoinAvailable = JOIN_AVAILABILITY[kind];
+  const [recruitmentDeadline, setRecruitmentDeadline] = useState('');
+  const [deadlineStatus, setDeadlineStatus] = useState<'loading' | 'loaded' | 'error'>(
+    'loading',
+  );
+  const [deadlineAttempt, setDeadlineAttempt] = useState(0);
+  const isCurrentlyRecruiting =
+    item.is_rolling_admission.toLowerCase() === 'during_recruiting' &&
+    item.status.toLowerCase() === 'recruiting';
 
+  useEffect(() => {
+    if (!isCurrentlyRecruiting) {
+      setRecruitmentDeadline('');
+      setDeadlineStatus('loaded');
+      return;
+    }
+
+    let isCurrent = true;
+    setRecruitmentDeadline('');
+    setDeadlineStatus('loading');
+    getKvClient(GROUP_RECRUITMENT_DEADLINE_KV_KEY)
+      .then((value) => {
+        if (isCurrent) {
+          setRecruitmentDeadline(value);
+          setDeadlineStatus('loaded');
+        }
+      })
+      .catch(() => {
+        if (isCurrent) setDeadlineStatus('error');
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [isCurrentlyRecruiting, deadlineAttempt]);
+
+  const retryDeadlineLoad = () => {
+    setDeadlineStatus('loading');
+    setDeadlineAttempt((attempt) => attempt + 1);
+  };
+
+  const isJoinAvailable = JOIN_AVAILABILITY[kind];
   if (!isJoinAvailable) {
     console.error(`IgClient: unsupported kind ${kind}`);
     return null;
@@ -58,6 +106,13 @@ export default function IgClient({
   const normalizedTagText = sortSigPigTags(item?.tags)
     .map((tag) => String(tag?.text ?? '').trim())
     .filter(Boolean);
+  const admissionAvailable = isJoinAvailable(
+    item.status,
+    item.is_rolling_admission,
+    recruitmentDeadline,
+    currentSeoulDate,
+  );
+  const deadlineReady = !isCurrentlyRecruiting || deadlineStatus === 'loaded';
 
   return (
     <div className={styles.detailContainer}>
@@ -79,14 +134,23 @@ export default function IgClient({
         {t('status', { status: t('statusLabel', { status: item.status }) })}
       </p>
       <p className={styles.description}>{item.description}</p>
-      {normalizedTagText.length > 0 ? (
-        <div className={styles.tagInline}>
-          {normalizedTagText.map((text) => `#${text}`).join(' ')}
-        </div>
-      ) : null}
+      <div className={styles.tagInline}>
+        {normalizedTagText.length > 0 ? (
+          <span>{normalizedTagText.map((text) => `#${text}`).join(' ')}</span>
+        ) : null}
+        <AdmissionIndicator
+          status={item.status}
+          admission={item.is_rolling_admission}
+          recruitmentDeadline={isCurrentlyRecruiting ? recruitmentDeadline : ''}
+          currentSeoulDate={currentSeoulDate}
+          deadlineStatus={isCurrentlyRecruiting ? deadlineStatus : 'loaded'}
+          onRetryDeadline={retryDeadlineLoad}
+          variant="detail"
+        />
+      </div>
       {!isLoading && me ? (
         <div className={styles.actionRow}>
-          {isJoinAvailable(item.status, item.is_rolling_admission) ? (
+          {deadlineReady && admissionAvailable ? (
             <IgJoinLeaveButton kind={kind} igId={itemId} initialIsMember={isMember} />
           ) : null}
           <EditIgButton kind={kind} itemId={itemId} canEdit={canEdit} />

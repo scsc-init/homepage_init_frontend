@@ -1,5 +1,7 @@
 // @/util/constants.ts
 
+import { isIsoDatePast } from '@/util/date';
+
 /**
  * @file 변경 가능성이 있는 변수들과 설명을 모아둔 파일입니다.
  * @description 유지보수 시 반드시 이 파일에서 수정하세요.
@@ -14,6 +16,7 @@
 export const minExecutiveLevel = 500;
 /** 졸업생 권한 레벨 값입니다. 내 정보 수정 페이지에서 사용됩니다. */
 export const oldboyLevel = 400;
+export const GROUP_RECRUITMENT_DEADLINE_KV_KEY = 'group-recruitment-deadline';
 
 export type RoleMap = Record<number, { english: string; korean: string }>;
 
@@ -183,11 +186,14 @@ export const hideFooterRoutes: string[] = ['/us/login', '/signup', '/about/my-pa
  *
  * @param status - sig/pig status
  * @param is_rolling_admission - sig/pig is_rolling_admission
+ * @param recruitmentDeadline - 전역 모집 마감일(optional) (YYYY-MM-DD 형식)
  * @returns 가입 가능 여부
  */
 export function is_sigpig_join_available(
   status: string,
   is_rolling_admission: string,
+  recruitmentDeadline = '',
+  currentSeoulDate?: string,
 ): boolean {
   const s = String(status).toLowerCase();
   const r = String(is_rolling_admission).toLowerCase();
@@ -199,7 +205,7 @@ export function is_sigpig_join_available(
   }
 
   if (r === 'during_recruiting') {
-    return s === 'recruiting';
+    return s === 'recruiting' && !isIsoDatePast(recruitmentDeadline, currentSeoulDate);
   }
 
   return false;
@@ -280,6 +286,7 @@ export const HIDDEN_KV_KEYS: string[] = [
   'main-president',
   'vice-president',
   'enrollment_grant_until',
+  GROUP_RECRUITMENT_DEADLINE_KV_KEY,
 ];
 
 /**

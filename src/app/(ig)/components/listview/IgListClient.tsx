@@ -3,14 +3,18 @@
 import { useTranslations } from 'next-intl';
 import SortDropdown, { type SortOrder } from '@/components/common/SortDropdown';
 import Button from '@/components/common/Button';
+import AdmissionIndicator from '@/app/(ig)/components/AdmissionIndicator';
 import type { IgDetail } from '@/app/(ig)/components/detail/types';
 import { sortSigPigTags, type SigPigTag } from '@/app/(ig)/utils/sortSigPigTags';
 import type { IgListItem } from './types';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LuCrown } from 'react-icons/lu';
 import { useMe } from '@/util/hooks/useMe';
+import { GROUP_RECRUITMENT_DEADLINE_KV_KEY } from '@/util/constants';
+import { getKvClient } from '@/util/fetch/client-util';
+import { useSeoulDate } from '@/util/hooks/useSeoulDate';
 import styles from './IgList.module.css';
 
 export default function IgListClient({
@@ -27,13 +31,42 @@ export default function IgListClient({
   createHref: string;
 }) {
   const { me } = useMe();
+  const currentSeoulDate = useSeoulDate();
   const t = useTranslations('Ig');
+  const [recruitmentDeadline, setRecruitmentDeadline] = useState('');
+  const [deadlineStatus, setDeadlineStatus] = useState<'loading' | 'loaded' | 'error'>(
+    'loading',
+  );
+  const [deadlineAttempt, setDeadlineAttempt] = useState(0);
   const myId = me?.id ? String(me.id) : '';
   const [sortOrder, setSortOrder] = useState<SortOrder>('latest');
   const [selectedTags, setSelectedTags] = useState(
     Array.isArray(initialFilterTags) ? initialFilterTags.filter(Boolean) : [],
   );
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    let isCurrent = true;
+    setDeadlineStatus('loading');
+    getKvClient(GROUP_RECRUITMENT_DEADLINE_KV_KEY)
+      .then((value) => {
+        if (!isCurrent) return;
+        setRecruitmentDeadline(value);
+        setDeadlineStatus('loaded');
+      })
+      .catch(() => {
+        if (isCurrent) setDeadlineStatus('error');
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [deadlineAttempt]);
+
+  const retryDeadlineLoad = () => {
+    setDeadlineStatus('loading');
+    setDeadlineAttempt((attempt) => attempt + 1);
+  };
 
   const router = useRouter();
   const pathname = usePathname();
@@ -126,6 +159,18 @@ export default function IgListClient({
         })}
       </div>
 
+      {deadlineStatus === 'error' &&
+      sortedItems.some(
+        (item) =>
+          item.is_rolling_admission.toLowerCase() === 'during_recruiting' &&
+          item.status.toLowerCase() === 'recruiting',
+      ) ? (
+        <div role="alert">
+          {t('recruitmentDeadlineReadError')}{' '}
+          <Button onClick={retryDeadlineLoad}>{t('recruitmentDeadlineRetry')}</Button>
+        </div>
+      ) : null}
+
       <div className={styles.list}>
         {sortedItems.map((item) => {
           const itemKey = String(item.id);
@@ -162,13 +207,24 @@ export default function IgListClient({
                   </span>
                 </div>
                 <div className={styles.description}>{item.description}</div>
-                <SigPigTagList
-                  tags={item?.tags}
-                  itemId={item.id}
-                  listClassName={styles.tagList}
-                  tagClassName={styles.tagText}
-                  majorClassName={styles.major}
-                />
+                <div className={styles.tagRow}>
+                  <SigPigTagList
+                    tags={item?.tags}
+                    itemId={item.id}
+                    listClassName={styles.tagList}
+                    tagClassName={styles.tagText}
+                    majorClassName={styles.major}
+                  />
+                  <AdmissionIndicator
+                    status={item.status}
+                    admission={item.is_rolling_admission}
+                    recruitmentDeadline={recruitmentDeadline}
+                    currentSeoulDate={currentSeoulDate}
+                    deadlineStatus={deadlineStatus}
+                    showRecruitmentDeadline={false}
+                    variant="list"
+                  />
+                </div>
               </div>
             </Link>
           );
@@ -222,7 +278,6 @@ function SigPigTagList({
   majorClassName?: string;
 }) {
   const sortedTags = sortSigPigTags(tags);
-  if (sortedTags.length === 0) return null;
 
   return (
     <div className={listClassName}>

@@ -1,0 +1,47 @@
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-text-subtle);
+  min-width: 0;
+}
+
+.list {
+  font-size: 0.84rem;
+  line-height: 1.35;
+  flex-wrap: wrap;
+}
+
+.detail {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: 0 0 0.55rem;
+  border-radius: 50%;
+}
+
+.always {
+  background-color: var(--color-admission-always);
+}
+
+.recruiting {
+  background-color: var(--color-admission-recruiting);
+}
+
+.closed {
+  background-color: var(--color-admission-closed);
+}
+
+.retry {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-button-bg);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
